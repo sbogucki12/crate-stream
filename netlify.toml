@@ -1,0 +1,32 @@
+# Netlify: deploys the static explainer site only (no build step, no server).
+# The crate-stream API itself is self-hosted and is never deployed here.
+
+[build]
+  publish = "explainer_site"
+  command = ""
+
+# Strict security headers for every path.
+# The CSP has no 'unsafe-inline' and no 'unsafe-eval'. The site uses only
+# same-origin CSS, JS and SVG, with no third-party fonts, analytics or embeds.
+[[headers]]
+  for = "/*"
+  [headers.values]
+    Content-Security-Policy = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'none'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; upgrade-insecure-requests"
+    X-Content-Type-Options = "nosniff"
+    X-Frame-Options = "DENY"
+    Referrer-Policy = "no-referrer"
+    Permissions-Policy = "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+    Cross-Origin-Opener-Policy = "same-origin"
+    Cross-Origin-Resource-Policy = "same-origin"
+    Strict-Transport-Security = "max-age=31536000; includeSubDomains"
+
+# Long-lived caching for static assets; HTML always revalidates.
+[[headers]]
+  for = "/*.css"
+  [headers.values]
+    Cache-Control = "public, max-age=3600, must-revalidate"
+
+[[headers]]
+  for = "/*.js"
+  [headers.values]
+    Cache-Control = "public, max-age=3600, must-revalidate"

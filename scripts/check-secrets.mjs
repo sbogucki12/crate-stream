@@ -14,7 +14,14 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SKIP_DIRS = new Set(['node_modules', 'dist', '.git', 'data', 'coverage']);
 const SKIP_FILES = new Set(['.env', 'package-lock.json']);
-const TEXT_EXT = /\.(ts|tsx|js|mjs|cjs|json|md|html|css|yml|yaml|example|webmanifest|svg|txt)$|^\.gitignore$/;
+const TEXT_EXT =
+  /\.(ts|tsx|js|mjs|cjs|json|md|html|css|yml|yaml|toml|example|webmanifest|svg|txt)$|^(\.gitignore|\.gitattributes|\.nvmrc|LICENSE)$/;
+/**
+ * Public-facing surfaces that MUST be covered. If a refactor ever stops these
+ * from being scanned (renamed dir, new skip rule), the check fails loudly
+ * instead of silently passing.
+ */
+const REQUIRED = ['explainer_site/index.html', 'explainer_site/app.js', 'explainer_site/styles.css', 'netlify.toml', 'README.md'];
 
 const RULES = [
   { name: 'Windows user profile path', re: /[A-Za-z]:\\+Users\\+(?!Public\\)[A-Za-z0-9._-]+/i },
@@ -33,6 +40,7 @@ const RULES = [
 const ALLOW = [/noreply@anthropic\.com/];
 
 const findings = [];
+const scanned = new Set();
 
 function walk(dir) {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -42,6 +50,7 @@ function walk(dir) {
     }
     if (SKIP_FILES.has(entry.name) || !TEXT_EXT.test(entry.name)) continue;
     const file = path.join(dir, entry.name);
+    scanned.add(path.relative(ROOT, file).split(path.sep).join('/'));
     const lines = fs.readFileSync(file, 'utf8').split(/\r?\n/);
     lines.forEach((line, i) => {
       if (ALLOW.some((re) => re.test(line))) return;
@@ -53,8 +62,17 @@ function walk(dir) {
 }
 
 walk(ROOT);
+const missing = REQUIRED.filter((rel) => !scanned.has(rel));
+if (missing.length) {
+  console.error(`✗ Required public files were not scanned (missing or skipped): ${missing.join(', ')}`);
+  process.exit(1);
+}
 if (findings.length) {
   console.error(`✗ ${findings.length} potential leak(s):\n  ${findings.join('\n  ')}`);
   process.exit(1);
 }
-console.log('✓ No hardcoded personal paths, private IPs, emails, or secret-shaped strings found.');
+const siteFiles = [...scanned].filter((f) => f.startsWith('explainer_site/')).length;
+console.log(
+  `✓ Scanned ${scanned.size} files (incl. ${siteFiles} in explainer_site/ and netlify.toml): ` +
+    'no hardcoded personal paths, private IPs, emails, or secret-shaped strings found.',
+);

@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>crate-stream — 20 years of electronic music, one private stream</title>
+  <meta name="description" content="crate-stream is a security-first, self-hosted FLAC and MP3 streaming server with a Pixel-first PWA, built by DJ BOGOODSKI to study a 20-year electronic music collection on the go.">
+  <meta name="theme-color" content="#08090b">
+  <meta name="color-scheme" content="dark">
+  <meta name="referrer" content="no-referrer">
+  <meta property="og:title" content="crate-stream">
+  <meta property="og:description" content="20 years of electronic music. One private, zero-trust stream.">
+  <meta property="og:type" content="website">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="topbar">
+    <a class="brand" href="#top" aria-label="crate-stream home">
+      <span class="brand-disc" aria-hidden="true"></span>crate-stream
+    </a>
+    <nav class="nav" aria-label="Sections">
+      <a href="#story">Story</a>
+      <a href="#milestones">Milestones</a>
+      <a href="#security">Security</a>
+      <a href="#workflow">Workflow</a>
+      <a class="nav-gh" href="https://github.com/sbogucki12/crate-stream" rel="noopener noreferrer">GitHub</a>
+    </nav>
+  </header>
+
+  <main id="main">
+    <!-- ============================== HERO ============================== -->
+    <section class="hero" id="top">
+      <div class="hero-copy">
+        <p class="eyebrow"><span class="dot dot-live" aria-hidden="true"></span>Self-hosted · Open source · MIT</p>
+        <h1>
+          <span class="h1-a">20 Years of Electronic Music.</span>
+          <span class="h1-b">One Private, Zero&#8209;Trust Stream.</span>
+        </h1>
+        <p class="lede">
+          <strong>crate-stream</strong> is a security-first music server and Pixel-first web app, built by
+          <strong>Steve Bogucki</strong>, a.k.a. <strong class="amber">DJ BOGOODSKI</strong>. It lets him study
+          a two-decade collection of lossless FLAC and 320&nbsp;kbps MP3, every track tagged with Mixed&nbsp;In&nbsp;Key
+          Camelot keys and Energy ratings, from anywhere. That listening sharpens the live sets he plays on TikTok.
+        </p>
+        <div class="cta-row">
+          <a class="btn btn-primary" href="https://github.com/sbogucki12/crate-stream" rel="noopener noreferrer">View the source</a>
+          <a class="btn btn-ghost" href="#security">How it stays private →</a>
+        </div>
+      </div>
+      <figure class="hero-wheel">
+        <svg class="wheel" viewBox="0 0 400 400" role="img" aria-labelledby="wheel-title wheel-desc">
+<title id="wheel-title">Camelot wheel</title>
+<desc id="wheel-desc">The 24 Camelot keys. 8A is highlighted with its harmonically compatible neighbours 7A, 9A and 8B.</desc>
+<path class="seg" d="M251.63 15.07A192 192 0 0 1 334.34 62.82L295.15 102.83A136 136 0 0 0 236.57 69.01Z"/><text class="seg-label" x="282.00" y="57.97">1B</text>
+<path class="seg" d="M337.18 65.66A192 192 0 0 1 384.93 148.37L330.99 163.43A136 136 0 0 0 297.17 104.85Z"/><text class="seg-label" x="342.03" y="118.00">2B</text>
+<path class="seg" d="M385.97 152.25A192 192 0 0 1 385.97 247.75L331.73 233.82A136 136 0 0 0 331.73 166.18Z"/><text class="seg-label" x="364.00" y="200.00">3B</text>
+<path class="seg" d="M384.93 251.63A192 192 0 0 1 337.18 334.34L297.17 295.15A136 136 0 0 0 330.99 236.57Z"/><text class="seg-label" x="342.03" y="282.00">4B</text>
+<path class="seg" d="M334.34 337.18A192 192 0 0 1 251.63 384.93L236.57 330.99A136 136 0 0 0 295.15 297.17Z"/><text class="seg-label" x="282.00" y="342.03">5B</text>
+<path class="seg" d="M247.75 385.97A192 192 0 0 1 152.25 385.97L166.18 331.73A136 136 0 0 0 233.82 331.73Z"/><text class="seg-label" x="200.00" y="364.00">6B</text>
+<path class="seg" d="M148.37 384.93A192 192 0 0 1 65.66 337.18L104.85 297.17A136 136 0 0 0 163.43 330.99Z"/><text class="seg-label" x="118.00" y="342.03">7B</text>
+<path class="seg is-warm" d="M62.82 334.34A192 192 0 0 1 15.07 251.63L69.01 236.57A136 136 0 0 0 102.83 295.15Z"/><text class="seg-label is-lit" x="57.97" y="282.00">8B</text>
+<path class="seg" d="M14.03 247.75A192 192 0 0 1 14.03 152.25L68.27 166.18A136 136 0 0 0 68.27 233.82Z"/><text class="seg-label" x="36.00" y="200.00">9B</text>
+<path class="seg" d="M15.07 148.37A192 192 0 0 1 62.82 65.66L102.83 104.85A136 136 0 0 0 69.01 163.43Z"/><text class="seg-label" x="57.97" y="118.00">10B</text>
+<path class="seg" d="M65.66 62.82A192 192 0 0 1 148.37 15.07L163.43 69.01A136 136 0 0 0 104.85 102.83Z"/><text class="seg-label" x="118.00" y="57.97">11B</text>
+<path class="seg" d="M152.25 14.03A192 192 0 0 1 247.75 14.03L233.82 68.27A136 136 0 0 0 166.18 68.27Z"/><text class="seg-label" x="200.00" y="36.00">12B</text>
+<path class="seg" d="M236.04 70.94A134 134 0 0 1 293.75 104.26L257.37 141.41A82 82 0 0 0 222.05 121.02Z"/><text class="seg-label" x="254.00" y="106.47">1A</text>
+<path class="seg" d="M295.74 106.25A134 134 0 0 1 329.06 163.96L278.98 177.95A82 82 0 0 0 258.59 142.63Z"/><text class="seg-label" x="293.53" y="146.00">2A</text>
+<path class="seg" d="M329.79 166.68A134 134 0 0 1 329.79 233.32L279.42 220.39A82 82 0 0 0 279.42 179.61Z"/><text class="seg-label" x="308.00" y="200.00">3A</text>
+<path class="seg" d="M329.06 236.04A134 134 0 0 1 295.74 293.75L258.59 257.37A82 82 0 0 0 278.98 222.05Z"/><text class="seg-label" x="293.53" y="254.00">4A</text>
+<path class="seg" d="M293.75 295.74A134 134 0 0 1 236.04 329.06L222.05 278.98A82 82 0 0 0 257.37 258.59Z"/><text class="seg-label" x="254.00" y="293.53">5A</text>
+<path class="seg" d="M233.32 329.79A134 134 0 0 1 166.68 329.79L179.61 279.42A82 82 0 0 0 220.39 279.42Z"/><text class="seg-label" x="200.00" y="308.00">6A</text>
+<path class="seg is-warm" d="M163.96 329.06A134 134 0 0 1 106.25 295.74L142.63 258.59A82 82 0 0 0 177.95 278.98Z"/><text class="seg-label is-lit" x="146.00" y="293.53">7A</text>
+<path class="seg is-hot" d="M104.26 293.75A134 134 0 0 1 70.94 236.04L121.02 222.05A82 82 0 0 0 141.41 257.37Z"/><text class="seg-label is-lit" x="106.47" y="254.00">8A</text>
+<path class="seg is-warm" d="M70.21 233.32A134 134 0 0 1 70.21 166.68L120.58 179.61A82 82 0 0 0 120.58 220.39Z"/><text class="seg-label is-lit" x="92.00" y="200.00">9A</text>
+<path class="seg" d="M70.94 163.96A134 134 0 0 1 104.26 106.25L141.41 142.63A82 82 0 0 0 121.02 177.95Z"/><text class="seg-label" x="106.47" y="146.00">10A</text>
+<path class="seg" d="M106.25 104.26A134 134 0 0 1 163.96 70.94L177.95 121.02A82 82 0 0 0 142.63 141.41Z"/><text class="seg-label" x="146.00" y="106.47">11A</text>
+<path class="seg" d="M166.68 70.21A134 134 0 0 1 233.32 70.21L220.39 120.58A82 82 0 0 0 179.61 120.58Z"/><text class="seg-label" x="200.00" y="92.00">12A</text>
+<circle class="wheel-hub" cx="200" cy="200" r="64"/><circle class="wheel-spindle" cx="200" cy="200" r="6"/>
+</svg>
+        <figcaption>Every track is indexed by Camelot key. <span class="amber">8A</span> mixes cleanly into <span class="cyan">7A · 9A · 8B</span>.</figcaption>
+      </figure>
+    </section>
+
+    <div class="wave-divider"><svg class="waveform" viewBox="0 0 840 80" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+<defs><linearGradient id="wf-grad" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#36e2d8"/><stop offset="0.62" stop-color="#36e2d8"/><stop offset="0.62" stop-color="#ffb347"/><stop offset="1" stop-color="#ffb347"/></linearGradient></defs>
+<g fill="url(#wf-grad)"><rect x="0" y="32.88" width="3" height="14.25" rx="1.5"/><rect x="6" y="25.69" width="3" height="28.62" rx="1.5"/><rect x="12" y="29.45" width="3" height="21.10" rx="1.5"/><rect x="18" y="25.54" width="3" height="28.91" rx="1.5"/><rect x="24" y="27.70" width="3" height="24.59" rx="1.5"/><rect x="30" y="28.07" width="3" height="23.86" rx="1.5"/><rect x="36" y="25.29" width="3" height="29.42" rx="1.5"/><rect x="42" y="22.66" width="3" height="34.69" rx="1.5"/><rect x="48" y="17.75" width="3" height="44.49" rx="1.5"/><rect x="54" y="20.31" width="3" height="39.37" rx="1.5"/><rect x="60" y="11.74" width="3" height="56.53" rx="1.5"/><rect x="66" y="21.54" width="3" height="36.92" rx="1.5"/><rect x="72" y="11.08" width="3" height="57.83" rx="1.5"/><rect x="78" y="21.25" width="3" height="37.50" rx="1.5"/><rect x="84" y="16.42" width="3" height="47.16" rx="1.5"/><rect x="90" y="20.89" width="3" height="38.23" rx="1.5"/><rect x="96" y="17.43" width="3" height="45.15" rx="1.5"/><rect x="102" y="15.50" width="3" height="49.01" rx="1.5"/><rect x="108" y="11.14" width="3" height="57.72" rx="1.5"/><rect x="114" y="8.20" width="3" height="63.60" rx="1.5"/><rect x="120" y="11.04" width="3" height="57.91" rx="1.5"/><rect x="126" y="4.94" width="3" height="70.13" rx="1.5"/><rect x="132" y="15.43" width="3" height="49.13" rx="1.5"/><rect x="138" y="8.85" width="3" height="62.31" rx="1.5"/><rect x="144" y="19.53" width="3" height="40.93" rx="1.5"/><rect x="150" y="18.29" width="3" height="43.42" rx="1.5"/><rect x="156" y="19.51" width="3" height="40.98" rx="1.5"/><rect x="162" y="13.15" width="3" height="53.71" rx="1.5"/><rect x="168" y="15.65" width="3" height="48.71" rx="1.5"/><rect x="174" y="9.96" width="3" height="60.08" rx="1.5"/><rect x="180" y="11.96" width="3" height="56.09" rx="1.5"/><rect x="186" y="13.19" width="3" height="53.62" rx="1.5"/><rect x="192" y="12.74" width="3" height="54.52" rx="1.5"/><rect x="198" y="19.63" width="3" height="40.74" rx="1.5"/><rect x="204" y="19.01" width="3" height="41.98" rx="1.5"/><rect x="210" y="24.77" width="3" height="30.46" rx="1.5"/><rect x="216" y="24.00" width="3" height="31.99" rx="1.5"/><rect x="222" y="26.38" width="3" height="27.25" rx="1.5"/><rect x="228" y="20.52" width="3" height="38.95" rx="1.5"/><rect x="234" y="25.76" width="3" height="28.48" rx="1.5"/><rect x="240" y="21.65" width="3" height="36.70" rx="1.5"/><rect x="246" y="25.94" width="3" height="28.13" rx="1.5"/><rect x="252" y="26.34" width="3" height="27.32" rx="1.5"/><rect x="258" y="28.71" width="3" height="22.59" rx="1.5"/><rect x="264" y="31.02" width="3" height="17.95" rx="1.5"/><rect x="270" y="30.56" width="3" height="18.87" rx="1.5"/><rect x="276" y="30.44" width="3" height="19.12" rx="1.5"/><rect x="282" y="26.40" width="3" height="27.20" rx="1.5"/><rect x="288" y="28.40" width="3" height="23.19" rx="1.5"/><rect x="294" y="19.49" width="3" height="41.01" rx="1.5"/><rect x="300" y="25.33" width="3" height="29.35" rx="1.5"/><rect x="306" y="15.66" width="3" height="48.67" rx="1.5"/><rect x="312" y="20.90" width="3" height="38.19" rx="1.5"/><rect x="318" y="16.80" width="3" height="46.40" rx="1.5"/><rect x="324" y="19.70" width="3" height="40.60" rx="1.5"/><rect x="330" y="21.21" width="3" height="37.58" rx="1.5"/><rect x="336" y="21.75" width="3" height="36.50" rx="1.5"/><rect x="342" y="19.48" width="3" height="41.03" rx="1.5"/><rect x="348" y="12.49" width="3" height="55.03" rx="1.5"/><rect x="354" y="18.12" width="3" height="43.76" rx="1.5"/><rect x="360" y="5.50" width="3" height="68.99" rx="1.5"/><rect x="366" y="19.93" width="3" height="40.13" rx="1.5"/><rect x="372" y="5.10" width="3" height="69.80" rx="1.5"/><rect x="378" y="16.28" width="3" height="47.45" rx="1.5"/><rect x="384" y="11.42" width="3" height="57.15" rx="1.5"/><rect x="390" y="17.36" width="3" height="45.28" rx="1.5"/><rect x="396" y="19.14" width="3" height="41.72" rx="1.5"/><rect x="402" y="15.63" width="3" height="48.75" rx="1.5"/><rect x="408" y="13.81" width="3" height="52.37" rx="1.5"/><rect x="414" y="8.28" width="3" height="63.44" rx="1.5"/><rect x="420" y="14.56" width="3" height="50.88" rx="1.5"/><rect x="426" y="5.27" width="3" height="69.46" rx="1.5"/><rect x="432" y="19.22" width="3" height="41.56" rx="1.5"/><rect x="438" y="9.29" width="3" height="61.43" rx="1.5"/><rect x="444" y="20.80" width="3" height="38.39" rx="1.5"/><rect x="450" y="18.30" width="3" height="43.39" rx="1.5"/><rect x="456" y="23.14" width="3" height="33.71" rx="1.5"/><rect x="462" y="20.35" width="3" height="39.30" rx="1.5"/><rect x="468" y="20.08" width="3" height="39.83" rx="1.5"/><rect x="474" y="18.47" width="3" height="43.07" rx="1.5"/><rect x="480" y="17.59" width="3" height="44.81" rx="1.5"/><rect x="486" y="21.52" width="3" height="36.96" rx="1.5"/><rect x="492" y="18.97" width="3" height="42.07" rx="1.5"/><rect x="498" y="26.62" width="3" height="26.76" rx="1.5"/><rect x="504" y="24.39" width="3" height="31.21" rx="1.5"/><rect x="510" y="30.48" width="3" height="19.04" rx="1.5"/><rect x="516" y="31.15" width="3" height="17.69" rx="1.5"/><rect x="522" y="32.01" width="3" height="15.99" rx="1.5"/><rect x="528" y="29.25" width="3" height="21.50" rx="1.5"/><rect x="534" y="28.84" width="3" height="22.32" rx="1.5"/><rect x="540" y="24.69" width="3" height="30.62" rx="1.5"/><rect x="546" y="23.72" width="3" height="32.56" rx="1.5"/><rect x="552" y="23.03" width="3" height="33.94" rx="1.5"/><rect x="558" y="20.55" width="3" height="38.89" rx="1.5"/><rect x="564" y="24.09" width="3" height="31.82" rx="1.5"/><rect x="570" y="21.90" width="3" height="36.20" rx="1.5"/><rect x="576" y="25.13" width="3" height="29.74" rx="1.5"/><rect x="582" y="21.72" width="3" height="36.56" rx="1.5"/><rect x="588" y="23.18" width="3" height="33.64" rx="1.5"/><rect x="594" y="13.11" width="3" height="53.79" rx="1.5"/><rect x="600" y="18.00" width="3" height="43.99" rx="1.5"/><rect x="606" y="8.98" width="3" height="62.04" rx="1.5"/><rect x="612" y="12.92" width="3" height="54.15" rx="1.5"/><rect x="618" y="11.04" width="3" height="57.93" rx="1.5"/><rect x="624" y="12.39" width="3" height="55.23" rx="1.5"/><rect x="630" y="16.61" width="3" height="46.77" rx="1.5"/><rect x="636" y="18.17" width="3" height="43.66" rx="1.5"/><rect x="642" y="18.92" width="3" height="42.16" rx="1.5"/><rect x="648" y="11.99" width="3" height="56.03" rx="1.5"/><rect x="654" y="19.01" width="3" height="41.98" rx="1.5"/><rect x="660" y="4.78" width="3" height="70.44" rx="1.5"/><rect x="666" y="16.41" width="3" height="47.18" rx="1.5"/><rect x="672" y="4.54" width="3" height="70.92" rx="1.5"/><rect x="678" y="13.62" width="3" height="52.76" rx="1.5"/><rect x="684" y="10.92" width="3" height="58.15" rx="1.5"/><rect x="690" y="15.92" width="3" height="48.16" rx="1.5"/><rect x="696" y="19.41" width="3" height="41.18" rx="1.5"/><rect x="702" y="19.82" width="3" height="40.37" rx="1.5"/><rect x="708" y="19.26" width="3" height="41.48" rx="1.5"/><rect x="714" y="13.44" width="3" height="53.11" rx="1.5"/><rect x="720" y="20.89" width="3" height="38.21" rx="1.5"/><rect x="726" y="11.17" width="3" height="57.65" rx="1.5"/><rect x="732" y="24.04" width="3" height="31.91" rx="1.5"/><rect x="738" y="14.89" width="3" height="50.22" rx="1.5"/><rect x="744" y="23.75" width="3" height="32.50" rx="1.5"/><rect x="750" y="22.41" width="3" height="35.17" rx="1.5"/><rect x="756" y="26.90" width="3" height="26.20" rx="1.5"/><rect x="762" y="28.21" width="3" height="23.58" rx="1.5"/><rect x="768" y="27.37" width="3" height="25.27" rx="1.5"/><rect x="774" y="27.88" width="3" height="24.23" rx="1.5"/><rect x="780" y="26.53" width="3" height="26.94" rx="1.5"/><rect x="786" y="30.61" width="3" height="18.77" rx="1.5"/><rect x="792" y="25.93" width="3" height="28.13" rx="1.5"/><rect x="798" y="30.59" width="3" height="18.82" rx="1.5"/><rect x="804" y="24.20" width="3" height="31.60" rx="1.5"/><rect x="810" y="28.60" width="3" height="22.79" rx="1.5"/><rect x="816" y="26.20" width="3" height="27.60" rx="1.5"/><rect x="822" y="27.33" width="3" height="25.35" rx="1.5"/><rect x="828" y="23.38" width="3" height="33.24" rx="1.5"/><rect x="834" y="21.33" width="3" height="37.34" rx="1.5"/></g></svg></div>
+
+    <!-- ===================== MILESTONE 1 TELEMETRY ===================== -->
+    <!-- Aggregate figures only. Never put paths, track titles or IPs on this site. -->
+    <section class="telemetry" aria-labelledby="telemetry-title">
+      <h2 id="telemetry-title" class="label">Milestone 1 · Telemetry from the real crate</h2>
+      <ul class="meters">
+        <li class="meter"><span class="meter-value" data-count="4159" data-format="comma">4,159</span><span class="meter-label">Tracks indexed</span></li>
+        <li class="meter"><span class="meter-value" data-count="99" data-suffix="%">99%</span><span class="meter-label">Camelot keys</span></li>
+        <li class="meter"><span class="meter-value" data-count="98" data-suffix="%">98%</span><span class="meter-label">Energy ratings</span></li>
+        <li class="meter"><span class="meter-value" data-count="123">123</span><span class="meter-label">Passing tests</span></li>
+        <li class="meter meter-amber"><span class="meter-value">0</span><span class="meter-label">Cloud fees</span></li>
+      </ul>
+      <p class="fineprint">Read-only scan with zero tag-parse errors and zero files modified. The index lived in memory only.</p>
+    </section>
+
+    <!-- ============================== STORY ============================= -->
+    <section class="story section" id="story" aria-labelledby="story-title">
+      <p class="side">Side A</p>
+      <h2 id="story-title">Prep happens away from the decks.</h2>
+      <div class="story-grid">
+        <p>
+          The best set preparation happens on a walk or a commute: living with the tracks until you know which ones
+          move into each other. Streaming services don't carry a 20-year personal crate, and they don't know its keys.
+          Syncing gigabytes of FLAC to a phone doesn't scale.
+        </p>
+        <p>
+          So the crate stays at home, on hardware Steve owns, and crate-stream streams it to his phone at full quality,
+          searchable by <span class="cyan">Camelot key</span>, <span class="amber">energy</span> and BPM. The server
+          treats the library as sacred: it is <em>read-only</em> and never retags, renames or touches a single file.
+        </p>
+      </div>
+    </section>
+
+    <!-- ======================= LIVING MILESTONE TRACKER ===================
+         UPDATE EACH MILESTONE: move the `is-complete` / `is-next` /
+         `is-planned` classes and the status text along the tracklist.     -->
+    <section class="milestones section" id="milestones" aria-labelledby="milestones-title">
+      <p class="side">Tracklist</p>
+      <h2 id="milestones-title">Built in public, one milestone at a time.</h2>
+      <ol class="tracklist">
+        <li class="track is-complete">
+          <span class="track-no">A1</span>
+          <div class="track-body">
+            <h3>M0 &amp; M1 · Read-Only Indexer, Path Jail &amp; Range Streaming</h3>
+            <p>Monorepo scaffold, tag scanner with Mixed&nbsp;In&nbsp;Key / Beatport / Open&nbsp;Key parsing, defense-in-depth filesystem jail, timing-safe auth, and RFC&nbsp;9110 byte-range streaming.</p>
+          </div>
+          <span class="track-status">Complete</span>
+        </li>
+        <li class="track is-next">
+          <span class="track-no">A2</span>
+          <div class="track-body">
+            <h3>M2 · Signed Stream URLs, Pixel PWA &amp; Zero-Trust Tunnel</h3>
+            <p>Short-lived HMAC-signed stream links so <code>&lt;audio&gt;</code> can seek natively, the installable Pixel-first player UI, and private remote access without opening a port.</p>
+          </div>
+          <span class="track-status">Next</span>
+        </li>
+        <li class="track is-planned">
+          <span class="track-no">B1</span>
+          <div class="track-body">
+            <h3>M3 · Offline Pinning &amp; Production Hardening</h3>
+            <p>Pin sets for offline listening, CI with audit and secret scanning, and the remaining hardening items from the threat model.</p>
+          </div>
+          <span class="track-status">Planned</span>
+        </li>
+      </ol>
+    </section>
+
+    <!-- ===================== SECURITY SPOTLIGHT ========================= -->
+    <section class="security section" id="security" aria-labelledby="security-title">
+      <p class="side">Side B</p>
+      <h2 id="security-title">A file server that assumes it's under attack.</h2>
+      <p class="section-lede">
+        A music server is really a file server, and the classic way to break one is to trick it into reading a file
+        it shouldn't. Every stream request in crate-stream goes through the same three steps:
+      </p>
+
+      <ol class="flow">
+        <li class="flow-step">
+          <span class="flow-no">01</span>
+          <h3>Opaque UUID lookup</h3>
+          <p>Clients only send a hashed track id, never a path. A missing or invalid bearer token is rejected with <code>401</code> before any lookup happens.</p>
+          <code class="flow-code">GET /api/tracks/3f9c…e21a/stream</code>
+        </li>
+        <li class="flow-arrow" aria-hidden="true">→</li>
+        <li class="flow-step flow-step-hot">
+          <span class="flow-no">02</span>
+          <h3>Canonicalised <code>pathJail</code></h3>
+          <p>The stored relative path is re-validated on <em>every</em> request: lexically rejected, resolved, followed through symlinks with <code>realpath</code>, then checked for containment again.</p>
+          <code class="flow-code">jail.resolve(relPath) // or 404</code>
+        </li>
+        <li class="flow-arrow" aria-hidden="true">→</li>
+        <li class="flow-step">
+          <span class="flow-no">03</span>
+          <h3>Read-only <code>206</code> stream</h3>
+          <p>A hand-written, fully tested RFC&nbsp;9110 Range parser sends exactly the bytes asked for, with <code>Accept-Ranges</code>, <code>Content-Range</code> and <code>416</code> for impossible ranges.</p>
+          <code class="flow-code">206 Partial Content · bytes 0-99/…</code>
+        </li>
+      </ol>
+
+      <div class="jail">
+        <pre class="code" aria-label="Excerpt from server/src/security/pathJail.ts"><code><span class="c">// server/src/security/pathJail.ts</span>
+<span class="k">resolve</span>(relativePath: <span class="t">string</span>): <span class="t">string</span> {
+  <span class="k">const</span> rel = validateRelativePath(relativePath); <span class="c">// reject, don't clean</span>
+  <span class="k">const</span> candidate = path.resolve(<span class="k">this</span>.root, rel);
+  <span class="k">if</span> (!isPathInside(<span class="k">this</span>.root, candidate)) { <span class="c">// not startsWith</span>
+    <span class="k">throw new</span> PathJailError(<span class="s">'OUTSIDE_ROOT'</span>, …);
+  }
+  <span class="k">return this</span>.assertInside(candidate); <span class="c">// realpath + re-check</span>
+}</code></pre>
+        <ul class="defenses">
+          <li><strong>Reject, never sanitise.</strong> <code>..</code>, absolute paths, drive letters, UNC shares, null bytes, Windows dot-space tricks and NTFS streams are refused outright.</li>
+          <li><strong>No prefix bugs.</strong> Containment uses <code>path.relative</code>, so <code>/music-evil</code> is never mistaken for <code>/music</code>.</li>
+          <li><strong>Symlink-proof.</strong> <code>realpath</code> runs before the final check, so a planted link or junction can't escape.</li>
+          <li><strong>Fail fast.</strong> The server refuses to boot with a weak token, compares tokens in constant time, and rate-limits before checking auth.</li>
+        </ul>
+      </div>
+
+      <h3 class="subhead">Caught early, not in production</h3>
+      <div class="catches">
+        <article class="catch">
+          <p class="catch-tag cyan">Real-library smoke test</p>
+          <h4>Traktor Open Key: <code>4d → 11B</code></h4>
+          <p>Scanning the real crate turned up key tags written in Open Key notation. The parser now maps them onto the Camelot wheel, with unit tests, before a single user saw a missing key.</p>
+        </article>
+        <article class="catch">
+          <p class="catch-tag amber">Design constraint</p>
+          <h4>The <code>&lt;audio&gt;</code> header problem</h4>
+          <p>Browsers' audio elements can't send an <code>Authorization</code> header, so a token-locked stream would just play silence. That shaped Milestone&nbsp;2: short-lived, signed, single-track stream URLs.</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- ================ HUMAN-LED AI + RUST LEARNING ==================== -->
+    <section class="workflow section" id="workflow" aria-labelledby="workflow-title">
+      <p class="side">Liner notes</p>
+      <h2 id="workflow-title">Human-led, AI-assisted, Rust-curious.</h2>
+      <ol class="roles">
+        <li class="role">
+          <span class="role-tag">Architect</span>
+          <h3>Steve</h3>
+          <p>Owns the architecture and threat model, reviews code from first principles, verifies against the real library, and makes every commit.</p>
+        </li>
+        <li class="role">
+          <span class="role-tag">Mentor</span>
+          <h3>Gemini</h3>
+          <p>Architectural and Rust mentor: pressure-tests designs, shapes each milestone's spec, and frames the Rust comparisons.</p>
+        </li>
+        <li class="role">
+          <span class="role-tag">Implementer</span>
+          <h3>Claude Code</h3>
+          <p>Disciplined implementation: code and tests, audits and secret scans, and a session manifest so no decision gets lost.</p>
+        </li>
+      </ol>
+
+      <div class="rosetta" role="region" aria-labelledby="rosetta-title" tabindex="0">
+        <h3 id="rosetta-title" class="label">One idea, three languages</h3>
+        <table>
+          <thead>
+            <tr><th scope="col">Concept</th><th scope="col">TypeScript (shipped)</th><th scope="col">Rust (mental model)</th><th scope="col">C# / .NET</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">Fallible results</th>
+              <td><code>RangeParseResult</code> discriminated union, checked exhaustively in a <code>switch</code></td>
+              <td><code>Result&lt;T, E&gt;</code> + <code>match</code>: the compiler forces you to handle the error</td>
+              <td>Exceptions, or <code>bool TryParse(out T)</code></td>
+            </tr>
+            <tr>
+              <th scope="row">Ownership</th>
+              <td>GC'd references; a stream's lifetime is managed by convention</td>
+              <td>Ownership and borrowing: exactly one owner, so file handles close deterministically</td>
+              <td>GC plus <code>IDisposable</code> / <code>using</code></td>
+            </tr>
+            <tr>
+              <th scope="row">Paths</th>
+              <td><code>path.resolve</code> + <code>fs.realpathSync</code> on plain strings</td>
+              <td><code>PathBuf</code> / <code>&amp;Path</code> + <code>canonicalize()</code> + <code>starts_with</code> on components</td>
+              <td><code>Path.GetFullPath</code> + <code>ResolveLinkTarget(true)</code></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-wave" aria-hidden="true"></div>
+    <p class="footer-brand"><span class="brand-disc" aria-hidden="true"></span>crate-stream</p>
+    <p>
+      <a href="https://github.com/sbogucki12/crate-stream" rel="noopener noreferrer">github.com/sbogucki12/crate-stream</a>
+      · <a href="https://github.com/sbogucki12/crate-stream/blob/main/LICENSE" rel="noopener noreferrer">MIT License</a>
+    </p>
+    <p class="fineprint">Built by Steve Bogucki · DJ BOGOODSKI. No trackers, no cookies, no third-party scripts on this page.</p>
+  </footer>
+</body>
+</html>

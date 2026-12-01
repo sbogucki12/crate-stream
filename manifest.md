@@ -3,8 +3,19 @@
 > Hand-off document between work sessions (human, Gemini, Claude Code). Read this first.
 
 **Last updated:** 2026-11-30
-**Current milestone:** ✅ M0 + M1 **complete and human-verified**. Initial commit created.
-**Next milestone:** M2: PWA UI and playback auth
+**Current milestone:** ✅ M0 + M1 **complete and human-verified**. Pre-push prep done: explainer site, `.gitattributes`, Netlify config.
+**Next milestone:** M2: Signed Stream URLs, Pixel PWA & Zero-Trust Tunnel
+
+**Roadmap** (mirrors the explainer site's tracker; keep both in sync):
+- **M0 & M1:** Read-Only Indexer, Path Jail & Range Streaming. ✅ Complete
+- **M2:** Signed Stream URLs, Pixel PWA & Zero-Trust Tunnel. ⏭ Next
+- **M3:** Offline Pinning & Production Hardening. 🗓 Planned
+
+### End-of-milestone SOP
+1. Update the **explainer site** tracker classes and telemetry strip (aggregate numbers only) in `explainer_site/index.html`.
+2. Update this manifest's status table and ADR log, and the README if the structure changed.
+3. Run `npm test`, `npm run typecheck`, `npm run build`, `npm run check:secrets`, `npm audit`.
+4. Confirm `git status` shows no `.env`, `data/`, or audio files, then commit.
 
 ---
 
@@ -25,7 +36,9 @@
 | Real-library read-only smoke test | ✅ | `npm run scan:report` (in-memory index, terminal-only output) |
 | MIT `LICENSE`, README narrative | ✅ | |
 | `npm audit` | ✅ 0 vulnerabilities | |
-| Secrets / hardcoded-path check | ✅ clean | `npm run check:secrets` |
+| Secrets / hardcoded-path check | ✅ clean; now also covers `explainer_site/`, `netlify.toml`, `.gitattributes`, `LICENSE`, and fails if those stop being scanned | `npm run check:secrets` |
+| `.gitattributes` (`* text=auto eol=lf`) | ✅ | repo already LF; `git add --renormalize .` produced no changes |
+| Explainer site (`explainer_site/`) + `netlify.toml` | ✅ | Headless Chrome at 1440px and 375px, served with the exact headers parsed from `netlify.toml`: 0 CSP violations, 0 console errors or warnings, 0 failed or missing assets, 0 inline styles/scripts/handlers, no horizontal overflow |
 
 ### Milestone 1 verification (real library)
 
@@ -65,15 +78,17 @@ The smoke test surfaced two real-world key formats beyond MIK comments, both now
 12. **Key-tag precedence:** Camelot (`7A`), then Open Key (`4d`), then musical (`Am`/`Fmin`), then the Camelot key inside the comment. Open Key is only accepted from the dedicated key tag, never from free-text comments, to avoid false positives.
 13. **Smoke tests against real data use an in-memory DB** and print to the terminal only, so personal library details never touch disk or tracked files.
 14. **License: MIT.**
+15. **Explainer site is zero-framework static HTML/CSS/JS.** No build step, no third-party requests, external `app.js` only (progressive enhancement), and decorative SVGs pre-generated and inlined, so the Netlify CSP can be `default-src 'none'` with no `'unsafe-inline'`. Shipped ahead of M3 so it can grow every milestone.
+16. **`.gitattributes` forces LF** for all text files on every OS. Audio and images are marked binary.
 
-## Next steps (Milestone 2: PWA UI and playback)
+## Next steps (Milestone 2: Signed Stream URLs, Pixel PWA & Zero-Trust Tunnel)
 
 1. **Decide playback auth** (see ARCHITECTURE §4). Recommendation: `POST /api/tracks/:id/stream-url`, authenticated, returns `/api/s/:id?exp=…&sig=…` with an HMAC-SHA256 signature over (id, exp), 5–15 minute TTL, verified with `timingSafeEqual`. The media element then uses it directly with native Range.
 2. Token onboarding screen: paste the token once and keep it in memory or IndexedDB. Decide and document.
 3. Library browser: search, Camelot-key and energy filters, virtualised list (large crates).
 4. Player: Media Session API (lock-screen controls on Pixel), gapless queue later.
-5. Service worker and installability (requires HTTPS on LAN; document a Tailscale or local-CA setup).
-6. CI (GitHub Actions: `npm ci`, `npm test`, `npm audit`, `check:secrets`), and enable GitHub secret scanning and push protection.
+5. **Zero-trust tunnel:** private remote access without opening a router port (e.g. Tailscale or Cloudflare Tunnel with access policies). This also gives the PWA the HTTPS it needs for service workers and installability.
+6. Connect the GitHub repo to Netlify (publish dir comes from `netlify.toml`), then CI (GitHub Actions: `npm ci`, `npm test`, `npm audit`, `check:secrets`), and enable GitHub secret scanning and push protection.
 7. Optional hardening: fd-based realpath re-verification (closes the TOCTOU noted in ARCHITECTURE §2.1), and a file watcher for incremental rescans.
 
 ## Blog Reflection Prompts

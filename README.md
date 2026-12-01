@@ -17,7 +17,7 @@ Streaming services don't have my library and don't know my keys. Syncing gigabyt
 - **Human-led architecture.** Every milestone starts with my own planning and threat modelling: what can go wrong, what's in scope, what "done" means. The code then gets a first-principles review against that plan. The clearest example is the defense-in-depth filesystem jail in [`server/src/security/pathJail.ts`](./server/src/security/pathJail.ts). It rejects traversal lexically, canonicalises with `realpath`, re-checks containment, and runs again on *every* stream request.
 - **Two AI collaborators, clear roles.** Gemini acts as an architectural mentor: it challenges designs and helps write each milestone's spec. Claude Code does disciplined implementation: it writes the code and tests, runs the audit and secret checks, and records decisions in `manifest.md`. I verify and commit.
 - **Continuous Rust learning.** The implementation is TypeScript, but each milestone comes with side-by-side Rust mental models compared against C# (.NET) and JavaScript. Examples: ownership vs. GC references, `Result<T, E>` vs. exceptions and discriminated unions (see `RangeParseResult`), `PathBuf`/`Path` vs. `System.IO.Path` vs. Node's `path`, and zero-copy slices (`&[u8]`) vs. `Span<T>` vs. `Buffer.subarray`.
-- **Coming in Milestone 3:** a standalone static explainer site (`explainer_site`) that walks through the architecture, the security model, and those Rust comparisons.
+- **Explainer site:** a standalone static site ([`explainer_site/`](./explainer_site)) walks through the story, the architecture, the security model, and those Rust comparisons. It was originally planned for Milestone 3 and shipped early so it can grow with every milestone.
 
 ## Design goals
 
@@ -53,8 +53,26 @@ crate-stream/
 │  ├─ src/mixedInKey.ts          # Camelot key / energy parsing
 │  └─ test/                      # Vitest unit + integration tests
 ├─ web/      # Vite + React PWA scaffold (strict CSP; UI in Milestone 2)
-└─ scripts/check-secrets.mjs     # pre-publish leak tripwire
+├─ explainer_site/               # zero-framework static explainer site (deployed to Netlify)
+│  ├─ index.html                 # story, milestone tracker, telemetry, security spotlight
+│  ├─ styles.css                 # all styling; no inline styles (strict CSP)
+│  ├─ app.js                     # progressive enhancement only (meter count-up)
+│  └─ favicon.svg
+├─ netlify.toml                  # publishes explainer_site/ with strict security headers
+└─ scripts/check-secrets.mjs     # pre-publish leak tripwire (also scans the site + netlify.toml)
 ```
+
+## Explainer site
+
+[`explainer_site/`](./explainer_site) is a self-contained static site that tells the project's story for non-engineers and engineers alike. It has no framework, no build step, no third-party fonts, analytics or scripts, and it runs under a CSP without `'unsafe-inline'`. Netlify deploys it straight from `netlify.toml`.
+
+It is a **living document**, updated at the end of every milestone:
+
+1. **Milestone tracker:** move the `is-complete` / `is-next` / `is-planned` classes (marked with an `UPDATE EACH MILESTONE` comment in `index.html`).
+2. **Telemetry strip:** refresh the numbers with **aggregate figures only**. Never put file paths, track titles, IPs or hostnames on the site.
+3. Run `npm run check:secrets`. It fails if the site contains personal paths, private IPs, emails or secret-shaped strings.
+
+Preview locally with any static server, for example `npx serve explainer_site`. On Netlify the security headers come from `netlify.toml`.
 
 ## Setup
 
