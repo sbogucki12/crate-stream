@@ -2,8 +2,13 @@
 
 > Hand-off document between work sessions (human, Gemini, Claude Code). Read this first.
 
-**Last updated:** 2026-11-30
-**Current milestone:** ✅ M0 + M1 **complete and human-verified**. Pre-push prep done: explainer site, `.gitattributes`, Netlify config.
+**Last updated:** 2026-12-01
+**Current milestone:** ✅ M0 + M1 **complete, human-verified, and public**.
+
+**Public surfaces:**
+- **Source:** https://github.com/sbogucki12/crate-stream. Public. Milestone 1 pushed; local `main` was in sync with `origin/main` when checked on 2026-12-01. **Secret Protection and Push Protection are enabled** (confirmed by the owner; these settings are only visible to repo admins, so the assistant couldn't read them).
+- **Explainer site:** https://crate-stream.netlify.app. Live and auto-deployed from `main` via `netlify.toml`. On 2026-12-01 it returned HTTP 200 with the production headers: CSP `default-src 'none'` (no `'unsafe-inline'`), `X-Frame-Options: DENY`, `nosniff`, `no-referrer`.
+- **Branding:** the site uses the public **BOGOODSKI** identity (DJ sets on TikTok, **BOGOODSKIRuns**) and links to https://bogoodski.dev and https://bogoodski.com. The legal name appears only in `LICENSE`.
 **Next milestone:** M2: Signed Stream URLs, Pixel PWA & Zero-Trust Tunnel
 
 **Roadmap** (mirrors the explainer site's tracker; keep both in sync):
@@ -38,7 +43,8 @@
 | `npm audit` | ✅ 0 vulnerabilities | |
 | Secrets / hardcoded-path check | ✅ clean; now also covers `explainer_site/`, `netlify.toml`, `.gitattributes`, `LICENSE`, and fails if those stop being scanned | `npm run check:secrets` |
 | `.gitattributes` (`* text=auto eol=lf`) | ✅ | repo already LF; `git add --renormalize .` produced no changes |
-| Explainer site (`explainer_site/`) + `netlify.toml` | ✅ | Headless Chrome at 1440px and 375px, served with the exact headers parsed from `netlify.toml`: 0 CSP violations, 0 console errors or warnings, 0 failed or missing assets, 0 inline styles/scripts/handlers, no horizontal overflow |
+| Explainer site (`explainer_site/`) + `netlify.toml` | ✅ live | Headless Chrome at 1440px and 375px, served with the exact headers parsed from `netlify.toml`: 0 CSP violations, 0 console errors or warnings, 0 failed or missing assets, **0 third-party requests** (only `/`, `styles.css`, `app.js`, `favicon.svg`), 0 inline styles/scripts/handlers, no horizontal overflow. Re-verified after the BOGOODSKI rebrand. |
+| GitHub push + Secret Protection / Push Protection | ✅ | Repo public; protections enabled by the owner |
 
 ### Milestone 1 verification (real library)
 
@@ -80,6 +86,7 @@ The smoke test surfaced two real-world key formats beyond MIK comments, both now
 14. **License: MIT.**
 15. **Explainer site is zero-framework static HTML/CSS/JS.** No build step, no third-party requests, external `app.js` only (progressive enhancement), and decorative SVGs pre-generated and inlined, so the Netlify CSP can be `default-src 'none'` with no `'unsafe-inline'`. Shipped ahead of M3 so it can grow every milestone.
 16. **`.gitattributes` forces LF** for all text files on every OS. Audio and images are marked binary.
+17. **Public branding = BOGOODSKI.** The explainer site uses the public persona, not the legal name. External links use `target="_blank" rel="noopener noreferrer"`. Outbound links are navigation only, so they add no network requests and need no CSP changes.
 
 ## Next steps (Milestone 2: Signed Stream URLs, Pixel PWA & Zero-Trust Tunnel)
 
@@ -88,7 +95,7 @@ The smoke test surfaced two real-world key formats beyond MIK comments, both now
 3. Library browser: search, Camelot-key and energy filters, virtualised list (large crates).
 4. Player: Media Session API (lock-screen controls on Pixel), gapless queue later.
 5. **Zero-trust tunnel:** private remote access without opening a router port (e.g. Tailscale or Cloudflare Tunnel with access policies). This also gives the PWA the HTTPS it needs for service workers and installability.
-6. Connect the GitHub repo to Netlify (publish dir comes from `netlify.toml`), then CI (GitHub Actions: `npm ci`, `npm test`, `npm audit`, `check:secrets`), and enable GitHub secret scanning and push protection.
+6. CI (GitHub Actions: `npm ci`, `npm test`, `npm run typecheck`, `npm audit`, `check:secrets`) on every push and PR. ~~Connect Netlify~~ and ~~enable secret scanning/push protection~~ are done.
 7. Optional hardening: fd-based realpath re-verification (closes the TOCTOU noted in ARCHITECTURE §2.1), and a file watcher for incremental rescans.
 
 ## Blog Reflection Prompts
