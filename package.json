@@ -1,0 +1,25 @@
+{
+  "name": "crate-stream",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Security-first, self-hosted FLAC/MP3 streaming server with a Pixel-first PWA client.",
+  "type": "module",
+  "workspaces": [
+    "shared",
+    "server",
+    "web"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "npm run build -w shared && npm run build -w server && npm run build -w web",
+    "typecheck": "npm run build -w shared && npm run typecheck -w server && npm run typecheck -w web",
+    "test": "npm run test -w server",
+    "dev:server": "npm run dev -w server",
+    "dev:web": "npm run dev -w web",
+    "scan": "npm run scan -w server",
+    "scan:report": "npm run scan:report -w server",
+    "check:secrets": "node scripts/check-secrets.mjs"
+  }
+}

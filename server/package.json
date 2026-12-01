@@ -1,0 +1,34 @@
+{
+  "name": "@crate-stream/server",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Read-only music indexer and secure HTTP Range streaming API.",
+  "type": "module",
+  "main": "./dist/index.js",
+  "scripts": {
+    "build": "tsc -b",
+    "typecheck": "tsc -b",
+    "dev": "tsx watch src/index.ts",
+    "start": "node dist/index.js",
+    "scan": "tsx src/cli/scan.ts",
+    "scan:report": "tsx src/cli/report.ts",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "@crate-stream/shared": "*",
+    "@fastify/cors": "^11.4.3",
+    "@fastify/helmet": "^13.2.0",
+    "@fastify/rate-limit": "^11.3.0",
+    "better-sqlite3": "^13.2.0",
+    "fastify": "^5.12.8",
+    "music-metadata": "^13.0.3"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^9.6.0",
+    "@types/node": "^26.6.11",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}

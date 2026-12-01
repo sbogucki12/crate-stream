@@ -1,0 +1,14 @@
+{
+  "name": "crate-stream",
+  "short_name": "crate",
+  "description": "Stream your own FLAC & MP3 library.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#111317",
+  "theme_color": "#111317",
+  "icons": [
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}

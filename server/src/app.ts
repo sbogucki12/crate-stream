@@ -1,0 +1,102 @@
+/**
+ * Fastify application factory. Kept separate from `index.ts` (which reads
+ * env, scans, and listens) so tests can build a fully-wired app in memory
+ * and exercise it with `app.inject()` — no ports, no real library.
+ */
+import cors from '@fastify/cors';
+import helmet from '@fastify/helmet';
+import rateLimit from '@fastify/rate-limit';
+import Fastify, { type FastifyInstance, type FastifyServerOptions } from 'fastify';
+import type { ApiError, HealthResponse } from '@crate-stream/shared';
+import type { TrackRepository } from './db.js';
+import { trackRoutes } from './routes/tracks.js';
+import { createAuthHook } from './security/auth.js';
+import type { PathJail } from './security/pathJail.js';
+
+export interface BuildAppOptions {
+  apiToken: string;
+  allowedOrigin: string;
+  repo: TrackRepository;
+  jail: PathJail;
+  logger?: FastifyServerOptions['logger'];
+  /** Global per-IP request budget per minute. */
+  rateLimitMax?: number;
+}
+
+export async function buildApp(opts: BuildAppOptions): Promise<FastifyInstance> {
+  const app = Fastify({
+    logger: opts.logger ?? {
+      level: 'info',
+      // Never write the bearer token to logs.
+      redact: ['req.headers.authorization'],
+    },
+    // Don't trust X-Forwarded-* unless a reverse proxy is explicitly
+    // configured later; otherwise clients could spoof their IP to dodge
+    // rate limiting.
+    trustProxy: false,
+    // The API accepts no request bodies; keep the parser budget tiny.
+    bodyLimit: 1024,
+  });
+
+  // --- Security headers -----------------------------------------------------
+  await app.register(helmet, {
+    // The API serves JSON and audio only, never HTML, so the tightest CSP applies.
+    contentSecurityPolicy: { directives: { defaultSrc: ["'none'"], frameAncestors: ["'none'"] } },
+    // The PWA (e.g. localhost:5173) and API (localhost:4000) are same-site but
+    // cross-origin; `same-site` lets the PWA load audio while still blocking
+    // embedding by unrelated sites. Revisit if they are deployed cross-site.
+    crossOriginResourcePolicy: { policy: 'same-site' },
+  });
+
+  // --- CORS: exactly one allowed origin -------------------------------------
+  await app.register(cors, {
+    // A function (not a bare string) so non-matching origins get NO
+    // Access-Control-Allow-Origin header at all, rather than a reflected one.
+    origin: (origin, cb) => cb(null, origin === opts.allowedOrigin),
+    methods: ['GET', 'HEAD'],
+    allowedHeaders: ['Authorization', 'Range', 'If-Range'],
+    exposedHeaders: ['Accept-Ranges', 'Content-Range', 'Content-Length'],
+    credentials: false,
+    maxAge: 600,
+  });
+
+  // --- Rate limiting (registered before auth so brute-force attempts are throttled too)
+  await app.register(rateLimit, {
+    global: true,
+    max: opts.rateLimitMax ?? 300,
+    timeWindow: '1 minute',
+  });
+
+  // --- Uniform, non-leaky error envelopes ------------------------------------
+  app.setErrorHandler((err: { statusCode?: number; validation?: unknown; message?: string }, request, reply) => {
+    const status = err.statusCode && err.statusCode >= 400 && err.statusCode < 600 ? err.statusCode : 500;
+    if (status >= 500) request.log.error(err);
+    let body: ApiError;
+    if (err.validation) body = { error: { code: 'BAD_REQUEST', message: 'Invalid request parameters' } };
+    else if (status === 429) body = { error: { code: 'RATE_LIMITED', message: 'Too many requests' } };
+    else if (status >= 500) body = { error: { code: 'INTERNAL', message: 'Internal server error' } };
+    else body = { error: { code: 'BAD_REQUEST', message: 'Bad request' } };
+    return reply.code(status).send(body);
+  });
+
+  app.setNotFoundHandler((_request, reply) => {
+    const body: ApiError = { error: { code: 'NOT_FOUND', message: 'Not found' } };
+    return reply.code(404).send(body);
+  });
+
+  // --- Public: health probe (no version, uptime, or path details) -----------
+  app.get('/api/health', async (): Promise<HealthResponse> => ({ status: 'ok' }));
+
+  // --- Authenticated API ------------------------------------------------------
+  // Encapsulated plugin: the auth hook applies to every route registered
+  // inside it, and only to those.
+  await app.register(
+    async (api) => {
+      api.addHook('onRequest', createAuthHook(opts.apiToken));
+      await api.register(trackRoutes, { repo: opts.repo, jail: opts.jail });
+    },
+    { prefix: '/api' },
+  );
+
+  return app;
+}

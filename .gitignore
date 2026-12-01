@@ -1,0 +1,44 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+*.tsbuildinfo
+
+# Secrets & local config — NEVER commit these. Use .env.example as the template.
+.env
+.env.*
+!.env.example
+
+# Databases (contain your library index; may reveal file/folder names)
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+data/
+
+# Local audio fixtures — real music must never land in a public repo
+*.flac
+*.mp3
+fixtures/local/
+test-audio/
+
+# Test / coverage artifacts
+coverage/
+.vitest-cache/
+
+# Logs
+*.log
+npm-debug.log*
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+.idea/
+
+# Claude Code local settings (may contain machine-specific permissions)
+.claude/settings.local.json

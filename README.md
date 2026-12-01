@@ -1,0 +1,125 @@
+# crate-stream
+
+A **security-first, self-hosted music streaming server** for your own FLAC and MP3 library, paired with a **Pixel-first Progressive Web App**. Built for DJs and collectors who want their crate — with Mixed In Key Camelot keys and energy levels — available on their phone, without handing the library to a third-party service.
+
+> **Status:** Milestone 1 complete (read-only indexer + secure byte-range streaming API). The PWA UI arrives in Milestone 2. See [`manifest.md`](./manifest.md) for live status.
+
+---
+
+## Why I Built This
+
+I've spent about 20 years collecting electronic music: lossless FLAC and 320 kbps MP3, almost all of it analysed with Mixed In Key for Camelot keys and Energy ratings. That crate is how I prepare the live sets I play on TikTok as **DJ BOGOODSKI**. The best prep happens away from the decks, on a walk or a commute, living with the tracks until I know which ones move into each other.
+
+Streaming services don't have my library and don't know my keys. Syncing gigabytes of FLAC to a phone doesn't scale. So crate-stream lets me bring the whole collection with me, browse it by key and energy, and hear it at full quality. I run it on my own hardware and it never modifies a single file.
+
+## How It Was Built
+
+- **Human-led architecture.** Every milestone starts with my own planning and threat modelling: what can go wrong, what's in scope, what "done" means. The code then gets a first-principles review against that plan. The clearest example is the defense-in-depth filesystem jail in [`server/src/security/pathJail.ts`](./server/src/security/pathJail.ts). It rejects traversal lexically, canonicalises with `realpath`, re-checks containment, and runs again on *every* stream request.
+- **Two AI collaborators, clear roles.** Gemini acts as an architectural mentor: it challenges designs and helps write each milestone's spec. Claude Code does disciplined implementation: it writes the code and tests, runs the audit and secret checks, and records decisions in `manifest.md`. I verify and commit.
+- **Continuous Rust learning.** The implementation is TypeScript, but each milestone comes with side-by-side Rust mental models compared against C# (.NET) and JavaScript. Examples: ownership vs. GC references, `Result<T, E>` vs. exceptions and discriminated unions (see `RangeParseResult`), `PathBuf`/`Path` vs. `System.IO.Path` vs. Node's `path`, and zero-copy slices (`&[u8]`) vs. `Span<T>` vs. `Buffer.subarray`.
+- **Coming in Milestone 3:** a standalone static explainer site (`explainer_site`) that walks through the architecture, the security model, and those Rust comparisons.
+
+## Design goals
+
+- **Your files, your server.** Nothing leaves your machine except the audio you choose to stream to your own devices.
+- **Lossless-friendly.** FLAC is streamed as-is with HTTP Range support, so seeking is instant and nothing is transcoded.
+- **DJ metadata first-class.** Camelot key and energy (from Mixed In Key tags) are indexed and filterable.
+- **Secure by default.** The server is designed as if it will be exposed to hostile input — because file servers usually are.
+
+## Security model (summary)
+
+| Threat | Defence |
+| --- | --- |
+| Path traversal (`../`, `..\`, `C:\`, UNC, null bytes, symlink escapes) | Every file open goes through a **filesystem jail** (`server/src/security/pathJail.ts`): lexical rejection, then `realpath` + containment check against the canonical `MUSIC_ROOT`. Re-checked on **every** stream request, not just at scan time. |
+| Unauthorized streaming / library enumeration | `Authorization: Bearer <API_TOKEN>` on all `/api/*` except `/api/health`; constant-time comparison (`crypto.timingSafeEqual` over SHA-256 digests). |
+| Host layout disclosure | Tracks are addressed by opaque UUIDs. The DB stores only library-relative paths and the API never returns any path. Errors are generic. |
+| Cross-origin abuse | CORS locked to exactly one `ALLOWED_ORIGIN`; Helmet security headers; strict CSP on both API and PWA. |
+| Brute force / scraping | Per-IP rate limiting (applied *before* auth). |
+| Secret leakage | All config via gitignored `.env`; token redacted from logs; weak/placeholder tokens refused at boot; `npm run check:secrets` tripwire. |
+| Library tampering | The server is **read-only** with respect to audio. It never writes, renames, or retags files. |
+
+Full threat model: [`ARCHITECTURE.md`](./ARCHITECTURE.md).
+
+## Repository layout
+
+```
+crate-stream/
+├─ shared/   # Wire-format TypeScript types (Track, LibraryStats, RangeParseResult, ApiError)
+├─ server/   # Fastify + SQLite (better-sqlite3) + music-metadata
+│  ├─ src/security/pathJail.ts   # filesystem jail
+│  ├─ src/security/auth.ts       # bearer auth (timing-safe)
+│  ├─ src/http/range.ts          # RFC 9110 Range parser
+│  ├─ src/scanner.ts             # read-only library indexer
+│  ├─ src/mixedInKey.ts          # Camelot key / energy parsing
+│  └─ test/                      # Vitest unit + integration tests
+├─ web/      # Vite + React PWA scaffold (strict CSP; UI in Milestone 2)
+└─ scripts/check-secrets.mjs     # pre-publish leak tripwire
+```
+
+## Setup
+
+**Requirements:** Node.js 22 or 24 LTS (see `.nvmrc`), npm 10+.
+
+```bash
+git clone <your-fork-url> crate-stream
+cd crate-stream
+npm install
+
+# 1. Configure (never commit .env)
+cp .env.example .env
+#    - set MUSIC_ROOT to your library folder
+#    - generate a token and paste it into API_TOKEN:
+node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"
+
+# 2. Verify
+npm test
+npm run check:secrets
+
+# 3. Run
+npm run scan:report   # read-only dry run: tag-parse stats + samples, in-memory, nothing written
+npm run scan          # optional one-shot index (the server also scans on boot)
+npm run dev:server    # API on http://127.0.0.1:4000
+npm run dev:web       # PWA on http://localhost:5173
+```
+
+Production-parity check for the PWA (serves the **exact** production CSP):
+
+```bash
+npm run build && npm run preview -w web
+```
+
+### Using the API
+
+```bash
+TOKEN=...   # your API_TOKEN
+curl http://127.0.0.1:4000/api/health
+curl -H "Authorization: Bearer $TOKEN" "http://127.0.0.1:4000/api/tracks?camelotKey=8A&minEnergy=6"
+curl -H "Authorization: Bearer $TOKEN" -H "Range: bytes=0-1023" -o head.bin \
+     "http://127.0.0.1:4000/api/tracks/<id>/stream"
+```
+
+| Endpoint | Auth | Notes |
+| --- | --- | --- |
+| `GET /api/health` | no | `{ "status": "ok" }` only |
+| `GET /api/tracks` | yes | `search`, `camelotKey`, `minEnergy` (1–10), `format` (`flac`/`mp3`), `limit` (≤500), `offset` |
+| `GET /api/stats` | yes | `LibraryStats` |
+| `GET\|HEAD /api/tracks/:id/stream` | yes | `200` full / `206` partial / `416` unsatisfiable; `Accept-Ranges: bytes` |
+
+### LAN access (phone)
+
+The server binds to `127.0.0.1` by default. To reach it from your phone, set `HOST=0.0.0.0` **deliberately**, set `ALLOWED_ORIGIN` to the PWA's origin, and put it behind HTTPS (e.g. a reverse proxy with a local certificate, or a private tunnel such as Tailscale). Do not expose it directly to the public internet over plain HTTP — the bearer token would travel in cleartext.
+
+## Development workflow: Gemini + Claude Code
+
+This project is built iteratively with two AI assistants and a human in the loop:
+
+1. **Plan (Gemini):** milestone scope, security requirements, and acceptance criteria are drafted as a structured prompt.
+2. **Build (Claude Code):** implements the milestone in the repo, writes tests, runs `npm test`, `npm audit`, and the secrets check, then updates `manifest.md`.
+3. **Verify (human):** Steve reviews the diff, runs the tests and the app locally, and answers the *Blog Reflection Prompts* in `manifest.md` in his own words.
+4. **Commit:** only after human verification. Nothing is committed or pushed by the assistants without explicit approval.
+
+`manifest.md` is the hand-off document between sessions: any assistant (or human) picking the project up should read it first.
+
+## License
+
+[MIT](./LICENSE) © 2026 Steve Bogucki
