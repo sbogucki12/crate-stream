@@ -6,30 +6,43 @@
 import cors from '@fastify/cors';
 import helmet from '@fastify/helmet';
 import rateLimit from '@fastify/rate-limit';
-import Fastify, { type FastifyInstance, type FastifyServerOptions } from 'fastify';
+import Fastify, { type FastifyInstance } from 'fastify';
 import type { ApiError, HealthResponse } from '@crate-stream/shared';
 import type { TrackRepository } from './db.js';
+import { serializeRequestForLog } from './http/logRedaction.js';
 import { trackRoutes } from './routes/tracks.js';
 import { createAuthHook } from './security/auth.js';
 import type { PathJail } from './security/pathJail.js';
+import { createStreamTicketSigner } from './security/streamTicket.js';
 
 export interface BuildAppOptions {
   apiToken: string;
   allowedOrigin: string;
   repo: TrackRepository;
   jail: PathJail;
-  logger?: FastifyServerOptions['logger'];
+  /**
+   * `false` disables logging. An object tweaks level/destination; redaction
+   * and the URL-scrubbing request serializer are ALWAYS applied on top, so a
+   * caller can't accidentally turn them off.
+   */
+  logger?: false | { level?: string; stream?: { write(msg: string): void } };
   /** Global per-IP request budget per minute. */
   rateLimitMax?: number;
 }
 
 export async function buildApp(opts: BuildAppOptions): Promise<FastifyInstance> {
   const app = Fastify({
-    logger: opts.logger ?? {
-      level: 'info',
-      // Never write the bearer token to logs.
-      redact: ['req.headers.authorization'],
-    },
+    logger:
+      opts.logger === false
+        ? false
+        : {
+            level: 'info',
+            ...opts.logger,
+            // Never write the bearer token to logs.
+            redact: ['req.headers.authorization'],
+            // Never write signed stream-ticket query params (`?exp=&sig=`) to logs.
+            serializers: { req: serializeRequestForLog },
+          },
     // Don't trust X-Forwarded-* unless a reverse proxy is explicitly
     // configured later; otherwise clients could spoof their IP to dodge
     // rate limiting.
@@ -53,7 +66,8 @@ export async function buildApp(opts: BuildAppOptions): Promise<FastifyInstance> 
     // A function (not a bare string) so non-matching origins get NO
     // Access-Control-Allow-Origin header at all, rather than a reflected one.
     origin: (origin, cb) => cb(null, origin === opts.allowedOrigin),
-    methods: ['GET', 'HEAD'],
+    // POST is only for minting stream tickets (no body, bearer-authenticated).
+    methods: ['GET', 'HEAD', 'POST'],
     allowedHeaders: ['Authorization', 'Range', 'If-Range'],
     exposedHeaders: ['Accept-Ranges', 'Content-Range', 'Content-Length'],
     credentials: false,
@@ -92,8 +106,9 @@ export async function buildApp(opts: BuildAppOptions): Promise<FastifyInstance> 
   // inside it, and only to those.
   await app.register(
     async (api) => {
-      api.addHook('onRequest', createAuthHook(opts.apiToken));
-      await api.register(trackRoutes, { repo: opts.repo, jail: opts.jail });
+      const tickets = createStreamTicketSigner(opts.apiToken);
+      api.addHook('onRequest', createAuthHook(opts.apiToken, tickets));
+      await api.register(trackRoutes, { repo: opts.repo, jail: opts.jail, tickets });
     },
     { prefix: '/api' },
   );

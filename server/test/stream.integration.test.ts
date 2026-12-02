@@ -2,15 +2,17 @@
  * End-to-end tests: synthetic library on disk → scanner → SQLite → Fastify,
  * exercised through `app.inject()` (no network port needed).
  */
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { FastifyInstance } from 'fastify';
-import type { Track, TrackListResponse } from '@crate-stream/shared';
+import type { StreamTicketResponse, Track, TrackListResponse } from '@crate-stream/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app.js';
 import { openDatabase, TrackRepository, type DB } from '../src/db.js';
 import { scanLibrary, trackIdFromRelativePath } from '../src/scanner.js';
 import { PathJail } from '../src/security/pathJail.js';
+import { createStreamTicketSigner, deriveTicketKey } from '../src/security/streamTicket.js';
 import { makeFlac, makeMp3, makeTempDir, tryLinkDir, writeFile } from './helpers/fixtures.js';
 
 // Clearly-fake test secret, generated per run — never a real credential.
@@ -273,5 +275,168 @@ describe('CORS & security headers', () => {
     for (let i = 0; i < 5; i++) codes.push((await limited.inject({ method: 'GET', url: '/api/health' })).statusCode);
     await limited.close();
     expect(codes).toEqual([200, 200, 200, 429, 429]);
+  });
+});
+
+describe('POST /api/tracks/:id/stream-ticket', () => {
+  const ticketUrl = (id: string) => `/api/tracks/${id}/stream-ticket`;
+
+  it('returns 401 without a bearer token', async () => {
+    const res = await app.inject({ method: 'POST', url: ticketUrl(flac.id) });
+    expect(res.statusCode).toBe(401);
+    expect(res.json()).toEqual({ error: { code: 'UNAUTHORIZED', message: 'Missing or invalid bearer token' } });
+  });
+
+  it('cannot be minted with a stream ticket instead of a bearer token', async () => {
+    const issued = (await app.inject({ method: 'POST', url: ticketUrl(flac.id), headers: AUTH })).json<StreamTicketResponse>();
+    const query = issued.url.slice(issued.url.indexOf('?'));
+    const res = await app.inject({ method: 'POST', url: `${ticketUrl(flac.id)}${query}` });
+    expect(res.statusCode).toBe(401);
+  });
+
+  it('returns 404 for a track that is not in the index', async () => {
+    const res = await app.inject({ method: 'POST', url: ticketUrl('00000000-0000-8000-8000-000000000000'), headers: AUTH });
+    expect(res.statusCode).toBe(404);
+    expect(res.json()).toEqual({ error: { code: 'NOT_FOUND', message: 'Track not found' } });
+  });
+
+  it('returns 400 for a malformed id', async () => {
+    const res = await app.inject({ method: 'POST', url: ticketUrl('not-a-uuid'), headers: AUTH });
+    expect(res.statusCode).toBe(400);
+  });
+
+  it('returns 200 with a single-track signed URL, expiry, and TTL', async () => {
+    const beforeSec = Math.floor(Date.now() / 1000);
+    const res = await app.inject({ method: 'POST', url: ticketUrl(flac.id), headers: AUTH });
+    const afterSec = Math.floor(Date.now() / 1000);
+    expect(res.statusCode).toBe(200);
+    expect(res.headers['cache-control']).toBe('no-store');
+    const body = res.json<StreamTicketResponse>();
+    expect(Object.keys(body).sort()).toEqual(['expiresAt', 'ttlSeconds', 'url']);
+    expect(body.ttlSeconds).toBe(600);
+    expect(body.url).toMatch(new RegExp(`^/api/tracks/${flac.id}/stream\\?exp=\\d+&sig=[A-Za-z0-9_-]{43}$`));
+
+    const exp = Number(new URL(body.url, 'http://test.invalid').searchParams.get('exp'));
+    expect(exp).toBeGreaterThanOrEqual(beforeSec + 600);
+    expect(exp).toBeLessThanOrEqual(afterSec + 600);
+    expect(new Date(body.expiresAt).getTime()).toBe(exp * 1000);
+  });
+
+  it('is allowed by CORS preflight from the configured origin', async () => {
+    const res = await app.inject({
+      method: 'OPTIONS',
+      url: ticketUrl(flac.id),
+      headers: { origin: ORIGIN, 'access-control-request-method': 'POST', 'access-control-request-headers': 'authorization' },
+    });
+    expect(res.statusCode).toBe(204);
+    expect(String(res.headers['access-control-allow-methods'])).toContain('POST');
+  });
+});
+
+describe('GET /api/tracks/:id/stream with a signed ticket', () => {
+  const mint = async (id: string) =>
+    (await app.inject({ method: 'POST', url: `/api/tracks/${id}/stream-ticket`, headers: AUTH })).json<StreamTicketResponse>().url;
+
+  /** Correctly-signed ticket URL for an arbitrary exp (bypasses the signer's TTL guard). */
+  const forgeWithRealKey = (id: string, expSec: number) => {
+    const sig = crypto.createHmac('sha256', deriveTicketKey(TOKEN)).update(`${id}:${expSec}`).digest('base64url');
+    return `/api/tracks/${id}/stream?exp=${expSec}&sig=${sig}`;
+  };
+
+  it('serves a 206 Range response with the ticket and NO Authorization header', async () => {
+    const url = await mint(flac.id);
+    const res = await app.inject({ method: 'GET', url, headers: { range: 'bytes=0-99' } });
+    expect(res.statusCode).toBe(206);
+    expect(res.headers['content-type']).toBe('audio/flac');
+    expect(res.headers['content-range']).toBe(`bytes 0-99/${flacBytes.length}`);
+    expect(res.rawPayload.equals(flacBytes.subarray(0, 100))).toBe(true);
+  });
+
+  it('supports seeking (repeated Range requests on one ticket) and HEAD', async () => {
+    const url = await mint(mp3.id);
+    const seek = await app.inject({ method: 'GET', url, headers: { range: 'bytes=100-199' } });
+    expect(seek.statusCode).toBe(206);
+    expect(seek.rawPayload.equals(mp3Bytes.subarray(100, 200))).toBe(true);
+    const head = await app.inject({ method: 'HEAD', url, headers: { range: 'bytes=0-9' } });
+    expect(head.statusCode).toBe(206);
+    expect(head.rawPayload.length).toBe(0);
+  });
+
+  it('still accepts a bearer token with no ticket (for fetch()-based offline pinning)', async () => {
+    const res = await app.inject({ method: 'GET', url: `/api/tracks/${flac.id}/stream`, headers: { ...AUTH, range: 'bytes=0-9' } });
+    expect(res.statusCode).toBe(206);
+  });
+
+  it('returns 401 for a ticket issued for a different track', async () => {
+    const url = await mint(mp3.id);
+    const res = await app.inject({ method: 'GET', url: url.replace(mp3.id, flac.id), headers: { range: 'bytes=0-9' } });
+    expect(res.statusCode).toBe(401);
+    expect(res.rawPayload.length).toBeLessThan(200); // no audio bytes leaked
+  });
+
+  it('returns 401 for an expired ticket', async () => {
+    const url = forgeWithRealKey(flac.id, Math.floor(Date.now() / 1000) - 1);
+    const res = await app.inject({ method: 'GET', url, headers: { range: 'bytes=0-9' } });
+    expect(res.statusCode).toBe(401);
+  });
+
+  it('returns 401 for a correctly-signed ticket whose exp is beyond the max TTL', async () => {
+    const url = forgeWithRealKey(flac.id, Math.floor(Date.now() / 1000) + 86_400);
+    const res = await app.inject({ method: 'GET', url, headers: { range: 'bytes=0-9' } });
+    expect(res.statusCode).toBe(401);
+  });
+
+  it.each([
+    ['missing sig', (u: string) => u.replace(/&sig=[^&]+/, '')],
+    ['missing exp', (u: string) => u.replace(/exp=\d+&/, '')],
+    ['tampered sig', (u: string) => u.replace(/sig=(.)/, (_m, c: string) => `sig=${c === 'A' ? 'B' : 'A'}`)],
+    ['extended exp', (u: string) => u.replace(/exp=(\d+)/, (_m, e: string) => `exp=${Number(e) + 60}`)],
+    ['duplicated sig param', (u: string) => `${u}&sig=AAAA`],
+  ])('returns 401 for %s', async (_label, mutate) => {
+    const res = await app.inject({ method: 'GET', url: mutate(await mint(flac.id)), headers: { range: 'bytes=0-9' } });
+    expect(res.statusCode).toBe(401);
+  });
+
+  it('returns 401 for a ticket signed with a different secret', async () => {
+    const other = createStreamTicketSigner(`other-token-${'y'.repeat(40)}`).signStreamTicket(flac.id);
+    const res = await app.inject({
+      method: 'GET',
+      url: `/api/tracks/${flac.id}/stream?exp=${other.exp}&sig=${other.sig}`,
+      headers: { range: 'bytes=0-9' },
+    });
+    expect(res.statusCode).toBe(401);
+  });
+
+  it('does not let a ticket unlock any other authenticated route', async () => {
+    const url = await mint(flac.id);
+    const query = url.slice(url.indexOf('?'));
+    expect((await app.inject({ method: 'GET', url: `/api/tracks${query}` })).statusCode).toBe(401);
+    expect((await app.inject({ method: 'GET', url: `/api/stats${query}` })).statusCode).toBe(401);
+  });
+
+  it('never writes ticket query params or the bearer token to the request log', async () => {
+    const lines: string[] = [];
+    const logged = await buildApp({
+      apiToken: TOKEN,
+      allowedOrigin: ORIGIN,
+      repo,
+      jail: new PathJail(root),
+      logger: { level: 'info', stream: { write: (msg: string) => void lines.push(msg) } },
+    });
+    try {
+      const minted = await logged.inject({ method: 'POST', url: `/api/tracks/${flac.id}/stream-ticket`, headers: AUTH });
+      const url = minted.json<StreamTicketResponse>().url;
+      const params = new URL(url, 'http://test.invalid').searchParams;
+      const res = await logged.inject({ method: 'GET', url, headers: { range: 'bytes=0-9' } });
+      expect(res.statusCode).toBe(206);
+
+      const log = lines.join('');
+      expect(log).toContain(`/api/tracks/${flac.id}/stream?exp=[REDACTED]&sig=[REDACTED]`);
+      expect(log).not.toContain(params.get('sig')!);
+      expect(log).not.toContain(`exp=${params.get('exp')!}`);
+      expect(log).not.toContain(TOKEN);
+    } finally {
+      await logged.close();
+    }
   });
 });

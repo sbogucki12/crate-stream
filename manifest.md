@@ -2,18 +2,21 @@
 
 > Hand-off document between work sessions (human, Gemini, Claude Code). Read this first.
 
-**Last updated:** 2026-12-01
-**Current milestone:** ✅ M0 + M1 **complete, human-verified, and public**.
+**Last updated:** 2026-12-02
+**Current milestone:** ✅ M0 + M1 complete, human-verified, and public. ✅ **M2A (signed stream tickets) complete** locally (committed, not pushed).
 
 **Public surfaces:**
 - **Source:** https://github.com/sbogucki12/crate-stream. Public. Milestone 1 pushed; local `main` was in sync with `origin/main` when checked on 2026-12-01. **Secret Protection and Push Protection are enabled** (confirmed by the owner; these settings are only visible to repo admins, so the assistant couldn't read them).
 - **Explainer site:** https://crate-stream.netlify.app. Live and auto-deployed from `main` via `netlify.toml`. On 2026-12-01 it returned HTTP 200 with the production headers: CSP `default-src 'none'` (no `'unsafe-inline'`), `X-Frame-Options: DENY`, `nosniff`, `no-referrer`.
 - **Branding:** the site uses the public **BOGOODSKI** identity (DJ sets on TikTok, **BOGOODSKIRuns**) and links to https://bogoodski.dev and https://bogoodski.com. The legal name appears only in `LICENSE`.
-**Next milestone:** M2: Signed Stream URLs, Pixel PWA & Zero-Trust Tunnel
+**Next milestone:** M2B: Pixel PWA UI (token onboarding, library browser, player using stream tickets)
 
 **Roadmap** (mirrors the explainer site's tracker; keep both in sync):
 - **M0 & M1:** Read-Only Indexer, Path Jail & Range Streaming. ✅ Complete
-- **M2:** Signed Stream URLs, Pixel PWA & Zero-Trust Tunnel. ⏭ Next
+- **M2:** Signed Stream URLs, Pixel PWA & Zero-Trust Tunnel. 🚧 In progress
+  - **M2A:** Short-lived HMAC signed stream tickets. ✅ Complete
+  - **M2B:** Pixel PWA UI. ⏭ Next
+  - **M2C:** Zero-trust tunnel. 🗓 Planned
 - **M3:** Offline Pinning & Production Hardening. 🗓 Planned
 
 ### End-of-milestone SOP
@@ -36,8 +39,10 @@
 | Read-only scanner → SQLite | ✅ | integration test indexes synthetic FLAC and MP3 |
 | Bearer auth, CORS, Helmet, rate limiting | ✅ | integration tests |
 | `/api/health`, `/api/tracks`, `/api/stats`, `/api/tracks/:id/stream` | ✅ | integration tests |
+| **M2A:** HMAC-SHA256 stream tickets (`POST /api/tracks/:id/stream-ticket`; stream route accepts Bearer **or** `?exp=&sig=` bound to `:id`) | ✅ | `server/test/streamTicket.test.ts`; ticket suites in `stream.integration.test.ts` (206 with ticket and no Bearer; 401 for expired, tampered, wrong-track, other-secret and over-TTL tickets; tickets can't unlock other routes) |
+| **M2A:** ticket query params redacted from request logs | ✅ | integration test captures real log output; mutation-checked (fails with the serializer removed) |
 | Web PWA scaffold with strict CSP; `build` + `preview` parity | ✅ | `vite preview` verified serving the production CSP |
-| Tests | ✅ **123 / 123 passing** (4 files) | `npm test` |
+| Tests | ✅ **184 / 184 passing** (5 files) | `npm test` |
 | Real-library read-only smoke test | ✅ | `npm run scan:report` (in-memory index, terminal-only output) |
 | MIT `LICENSE`, README narrative | ✅ | |
 | `npm audit` | ✅ 0 vulnerabilities | |
@@ -87,10 +92,13 @@ The smoke test surfaced two real-world key formats beyond MIK comments, both now
 15. **Explainer site is zero-framework static HTML/CSS/JS.** No build step, no third-party requests, external `app.js` only (progressive enhancement), and decorative SVGs pre-generated and inlined, so the Netlify CSP can be `default-src 'none'` with no `'unsafe-inline'`. Shipped ahead of M3 so it can grow every milestone.
 16. **`.gitattributes` forces LF** for all text files on every OS. Audio and images are marked binary.
 17. **Public branding = BOGOODSKI.** The explainer site uses the public persona, not the legal name. External links use `target="_blank" rel="noopener noreferrer"`. Outbound links are navigation only, so they add no network requests and need no CSP changes.
+18. **Playback auth = short-lived signed stream tickets (M2A).** `POST /api/tracks/:id/stream-ticket` → `/api/tracks/:id/stream?exp=&sig=`, HMAC-SHA256 over `trackId:exp`, key = HKDF(API_TOKEN, salt `crate-stream:ticket:v1`), 600 s TTL (3600 s cap on sign and verify). Ticket URLs reuse the existing stream route (rather than a separate `/api/s/:id`) so there is one streaming code path; ticket auth is opt-in per route via `acceptsStreamTicket`. Bearer stays valid on the stream route for future `fetch()`-based offline pinning. See ARCHITECTURE §4.
+19. **Ticket signer is a factory** (`createStreamTicketSigner(apiToken)`) rather than module-level state, so the derived key is never a global and tests can use independent keys.
+20. **Log redaction is non-optional.** `buildApp` always applies the Authorization redaction and the `exp`/`sig` URL serializer on top of any caller-supplied logger options.
 
 ## Next steps (Milestone 2: Signed Stream URLs, Pixel PWA & Zero-Trust Tunnel)
 
-1. **Decide playback auth** (see ARCHITECTURE §4). Recommendation: `POST /api/tracks/:id/stream-url`, authenticated, returns `/api/s/:id?exp=…&sig=…` with an HMAC-SHA256 signature over (id, exp), 5–15 minute TTL, verified with `timingSafeEqual`. The media element then uses it directly with native Range.
+1. ~~Decide playback auth~~ ✅ Done in M2A (ADR 18). **M2B (next)** is the PWA UI: the player calls `POST /api/tracks/:id/stream-ticket` with the bearer token, sets `<audio src>` to the API origin + `url`, and re-mints shortly before `expiresAt` (or on a mid-track `error`, resuming at `currentTime`).
 2. Token onboarding screen: paste the token once and keep it in memory or IndexedDB. Decide and document.
 3. Library browser: search, Camelot-key and energy filters, virtualised list (large crates).
 4. Player: Media Session API (lock-screen controls on Pixel), gapless queue later.

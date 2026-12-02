@@ -61,6 +61,23 @@ export type RangeParseResult =
   /** Well-formed but no overlap with the representation → 416. */
   | { kind: 'unsatisfiable' };
 
+/**
+ * Response body of `POST /api/tracks/:id/stream-ticket`.
+ *
+ * `url` is a same-origin-relative, short-lived, single-track signed URL
+ * (`/api/tracks/:id/stream?exp=…&sig=…`) that a native `<audio>` element can
+ * load and seek without an `Authorization` header. Treat it as a secret until
+ * it expires: don't log it, persist it, or share it.
+ */
+export interface StreamTicketResponse {
+  /** Path + query relative to the API origin. */
+  url: string;
+  /** ISO-8601 instant after which the ticket is rejected. */
+  expiresAt: string;
+  /** Lifetime the ticket was issued with, in seconds. */
+  ttlSeconds: number;
+}
+
 /** Standard error envelope. Deliberately minimal: no stack traces, no paths. */
 export interface ApiError {
   error: {

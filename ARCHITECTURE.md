@@ -28,7 +28,8 @@
 
 1. **Scan:** `scanner.ts` walks `MUSIC_ROOT` with `opendir`, canonicalises every entry through `PathJail.assertInside`, skips dotfiles and links that escape, parses tags with `music-metadata` (read-only), and upserts rows keyed by `id = UUIDv8(sha256(relativePath))`. Unchanged files (same size and mtime) are only touched. Rows not seen in a scan are pruned.
 2. **List:** `GET /api/tracks` validates the query with a JSON schema, runs parameterised SQL, and maps rows through `toPublicTrack()`, the single function that shapes public output. It drops `relPath`.
-3. **Stream:** `GET /api/tracks/:id/stream` looks up the id, **re-resolves the stored relative path through the jail**, `stat`s the file, parses `Range`, and pipes `fs.createReadStream(path, {start, end})`.
+3. **Ticket:** `POST /api/tracks/:id/stream-ticket` (bearer only) checks the id exists and returns a short-lived signed URL `/api/tracks/:id/stream?exp=…&sig=…` (see §4).
+4. **Stream:** `GET /api/tracks/:id/stream` authenticates with **either** the bearer token **or** a ticket bound to that `:id`, looks up the id, **re-resolves the stored relative path through the jail**, `stat`s the file, parses `Range`, and pipes `fs.createReadStream(path, {start, end})`.
 
 ## 2. Threat model
 
@@ -52,6 +53,7 @@
 ### 2.2 Unauthorized streaming and enumeration
 
 - All `/api/*` routes except `/api/health` sit inside an encapsulated Fastify plugin whose `onRequest` hook enforces `Authorization: Bearer <API_TOKEN>`. A route can't be added there without auth.
+- The one exception to "bearer only" is opt-in per route: a route whose config sets `acceptsStreamTicket` (today only `GET /api/tracks/:id/stream`) may instead present a signed ticket for its own `:id`. Tickets can't unlock listing, stats, or minting more tickets (all tested).
 - **Timing-safe comparison:** both sides are SHA-256'd to fixed-length digests, then `crypto.timingSafeEqual`. This avoids both early-exit and length leaks.
 - The token must be at least 32 characters, and the `.env.example` placeholder is refused at boot (fail closed).
 - Rate limiting is registered **before** auth, so failed guesses count against the budget. The default is 300 req/min/IP, and the stream route gets 1200 req/min because players issue many Range requests while seeking.
@@ -60,7 +62,7 @@
 
 ### 2.3 CORS and browser-side attacks
 
-- CORS uses an origin **function** that exactly matches `ALLOWED_ORIGIN`. Other origins get no `Access-Control-Allow-*` headers. Only `GET`/`HEAD`, only the `Authorization`/`Range`/`If-Range` request headers, and no credentials mode (we use bearer tokens, not cookies, so CSRF via ambient cookies doesn't apply).
+- CORS uses an origin **function** that exactly matches `ALLOWED_ORIGIN`. Other origins get no `Access-Control-Allow-*` headers. Only `GET`/`HEAD`/`POST` (`POST` exists solely for bodiless ticket minting), only the `Authorization`/`Range`/`If-Range` request headers, and no credentials mode (we use bearer tokens, not cookies, so CSRF via ambient cookies doesn't apply).
 - `ALLOWED_ORIGIN` must be a bare origin. Paths and wildcards are rejected at boot.
 - The API sends Helmet headers plus `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'`, since it never serves HTML. `Cross-Origin-Resource-Policy: same-site` lets the PWA on another port of the same host load audio. Revisit this if the API and PWA are deployed on different sites.
 - The PWA CSP (`web/csp.ts`) is `script-src 'self'` with **no inline scripts or styles** in production, and `connect-src`/`media-src` are restricted to `'self'` plus the API origin. This matters because tag text (title/artist) is attacker-controllable input that will be rendered in Milestone 2. React escapes it by default, and CSP is the backstop. The dev server relaxes `script-src 'unsafe-inline'` and `ws:` for HMR only.
@@ -70,7 +72,7 @@
 
 - No paths, usernames, IPs or secrets in source. Config comes from env or a gitignored `.env`, and `.env.example` has placeholders only.
 - `.gitignore` excludes `.env*`, databases, `data/`, and all `*.flac`/`*.mp3`. Test fixtures are **synthesised at runtime** into the OS temp dir.
-- The logger redacts `req.headers.authorization`. Scanner warnings log library-relative paths only. Errors never include stack traces or paths in responses.
+- The logger redacts `req.headers.authorization`, and a custom `req` serializer replaces `exp`/`sig` query values with `[REDACTED]` (matched after percent-decoding), so ticket URLs never reach logs. `buildApp` always applies both, even when a caller customises the logger. Scanner warnings log library-relative paths only. Errors never include stack traces or paths in responses.
 - `npm run check:secrets` scans the tree for Windows/macOS/Linux home paths, private IPv4s, emails, private keys, and token-shaped strings.
 - Default bind address is `127.0.0.1`. LAN exposure is an explicit opt-in.
 
@@ -97,8 +99,24 @@ Implemented in `server/src/http/range.ts` (pure parser) and `server/src/routes/t
 
 Every stream response carries `Accept-Ranges: bytes`, the correct `Content-Type` (`audio/flac` / `audio/mpeg`, from the indexed format), `Last-Modified`, and `Cache-Control: private, no-cache` (never stored by shared caches). `HEAD` returns identical headers with no body. File size is read from a fresh `stat`, not the DB, so `Content-Range` is always accurate even if the file changed after the scan.
 
-## 4. Known design questions (carried into Milestone 2)
+## 4. Playback auth: signed stream tickets (decided in M2A)
 
-- **`<audio>` can't send an `Authorization` header.** A plain `<audio src=…/stream>` will get `401`. Options: (a) short-lived, HMAC-signed, single-track stream URLs (`?sig=&exp=`) issued by an authenticated endpoint. This is preferred because it keeps native Range and seeking in the media element. (b) `fetch` + MediaSource, which is complex for FLAC. (c) A service worker that injects the header. Must decide before building the player.
+**Problem:** `<audio>` can't send an `Authorization` header, so a plain `<audio src=…/stream>` gets `401`. The alternatives were `fetch` + MediaSource (complex for FLAC, loses native seeking) or a service worker that injects the header (fragile, and the token would have to live in SW scope). **Chosen:** short-lived, HMAC-signed, single-track URLs, which keep native Range and seeking in the media element.
+
+Implemented in `server/src/security/streamTicket.ts`, `security/auth.ts`, and `routes/tracks.ts`.
+
+| Property | Design |
+| --- | --- |
+| Issuance | `POST /api/tracks/:id/stream-ticket`, **bearer only**, `404` if the id isn't indexed. Returns `{ url, expiresAt, ttlSeconds }` with `Cache-Control: no-store`. |
+| Signature | `sig = base64url(HMAC-SHA256(K, "<trackId>:<exp>"))`, `exp` = unix seconds. Both the id and the expiry are inside the MAC, so a ticket can't be moved to another track or extended. |
+| Key | `K = HKDF-SHA256(ikm = API_TOKEN, salt = "crate-stream:ticket:v1")`. The raw token is never the HMAC key, and changing the salt version invalidates every outstanding ticket. |
+| Lifetime | 600 s default, 3600 s hard cap enforced on **both** signing and verification (a validly-signed ticket claiming a longer life is still refused). |
+| Verification | `exp` must be 1–12 ASCII digits and in the future; `sig` must be canonical unpadded base64url decoding to exactly 32 bytes; then `crypto.timingSafeEqual`. Repeated `exp`/`sig` params are rejected. Every failure is the same generic `401`. |
+| Scope | Only routes with `acceptsStreamTicket` honour tickets. The bearer header still works on the stream route, for `fetch()`-based offline pinning later. |
+| Leakage | Ticket query values are redacted from logs; Helmet's `Referrer-Policy: no-referrer` stops them leaking via `Referer`. |
+
+*Residual risk:* tickets are stateless bearer URLs, so anyone who obtains one can stream that one track until it expires; there is no per-ticket revocation. Mitigations: the short TTL, single-track binding, and rotating `API_TOKEN` (which revokes all tickets at once).
+
+## 5. Known design questions (carried into Milestone 2B+)
 - **Token storage in the PWA.** It's a long-lived bearer secret, so the decision is between memory-only, IndexedDB, and exchanging it for a short-lived session token.
 - **HTTPS on the LAN.** PWAs (service workers, installability) require a secure context off `localhost`.

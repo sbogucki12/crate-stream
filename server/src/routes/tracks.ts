@@ -1,14 +1,16 @@
 /**
- * Authenticated track routes: listing/filtering and byte-range streaming.
- * Registered inside an encapsulated plugin that carries the auth hook, so
- * there is no way to add a route here that accidentally skips auth.
+ * Authenticated track routes: listing/filtering, stream-ticket minting, and
+ * byte-range streaming. Registered inside an encapsulated plugin that carries
+ * the auth hook, so there is no way to add a route here that accidentally
+ * skips auth. Only the stream route opts in to signed-ticket auth.
  */
 import fs from 'node:fs';
 import type { FastifyInstance, FastifyReply } from 'fastify';
-import type { ApiError, AudioFormat, LibraryStats, TrackListResponse } from '@crate-stream/shared';
+import type { ApiError, AudioFormat, LibraryStats, StreamTicketResponse, TrackListResponse } from '@crate-stream/shared';
 import { toPublicTrack, type TrackRepository } from '../db.js';
 import { parseRangeHeader } from '../http/range.js';
 import { PathJailError, type PathJail } from '../security/pathJail.js';
+import { DEFAULT_TICKET_TTL_SECONDS, type StreamTicketSigner } from '../security/streamTicket.js';
 
 const MIME_TYPES: Readonly<Record<AudioFormat, string>> = {
   flac: 'audio/flac',
@@ -42,9 +44,16 @@ interface ListQuery {
 export interface TrackRouteOptions {
   repo: TrackRepository;
   jail: PathJail;
+  tickets: StreamTicketSigner;
 }
 
-export async function trackRoutes(app: FastifyInstance, { repo, jail }: TrackRouteOptions): Promise<void> {
+const ID_PARAMS_SCHEMA = {
+  type: 'object',
+  required: ['id'],
+  properties: { id: { type: 'string', pattern: UUID_PATTERN } },
+} as const;
+
+export async function trackRoutes(app: FastifyInstance, { repo, jail, tickets }: TrackRouteOptions): Promise<void> {
   app.get<{ Querystring: ListQuery }>(
     '/tracks',
     {
@@ -81,17 +90,50 @@ export async function trackRoutes(app: FastifyInstance, { repo, jail }: TrackRou
 
   app.get('/stats', async (): Promise<LibraryStats> => repo.stats());
 
-  app.get<{ Params: { id: string } }>(
+  /**
+   * Mints a short-lived signed URL for ONE track so a native `<audio>` element
+   * can stream it without an Authorization header. Bearer-only: this route
+   * does not set `acceptsStreamTicket`, so a ticket can't mint more tickets.
+   */
+  app.post<{ Params: { id: string } }>(
+    '/tracks/:id/stream-ticket',
+    { schema: { params: ID_PARAMS_SCHEMA } },
+    async (request, reply): Promise<StreamTicketResponse | FastifyReply> => {
+      const { id } = request.params;
+      if (!repo.findById(id)) return notFound(reply);
+
+      const nowMs = Date.now();
+      const { exp, sig } = tickets.signStreamTicket(id, DEFAULT_TICKET_TTL_SECONDS, nowMs);
+      const query = new URLSearchParams({ exp, sig });
+      // The URL is itself a credential: forbid every cache from storing it.
+      reply.header('Cache-Control', 'no-store');
+      return {
+        url: `/api/tracks/${encodeURIComponent(id)}/stream?${query.toString()}`,
+        expiresAt: new Date(Number(exp) * 1000).toISOString(),
+        ttlSeconds: DEFAULT_TICKET_TTL_SECONDS,
+      };
+    },
+  );
+
+  app.get<{ Params: { id: string }; Querystring: { exp?: string; sig?: string } }>(
     '/tracks/:id/stream',
     {
-      // Audio players issue many small Range requests while seeking, so the
-      // stream route gets a more generous (but still finite) budget.
-      config: { rateLimit: { max: 1200, timeWindow: '1 minute' } },
+      config: {
+        // Audio players issue many small Range requests while seeking, so the
+        // stream route gets a more generous (but still finite) budget.
+        rateLimit: { max: 1200, timeWindow: '1 minute' },
+        // `<audio src>` can't send headers: accept a ticket bound to this :id.
+        acceptsStreamTicket: true,
+      },
       schema: {
-        params: {
+        params: ID_PARAMS_SCHEMA,
+        querystring: {
           type: 'object',
-          required: ['id'],
-          properties: { id: { type: 'string', pattern: UUID_PATTERN } },
+          additionalProperties: false,
+          properties: {
+            exp: { type: 'string', maxLength: 12 },
+            sig: { type: 'string', maxLength: 64 },
+          },
         },
       },
     },
