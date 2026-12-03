@@ -37,6 +37,15 @@ export const USER_API_SOURCES: readonly string[] = [
   'http://127.0.0.1:*',
 ];
 
+/** Build-time API origin when `VITE_API_ORIGIN` is unset. */
+export const DEFAULT_API_ORIGIN = 'http://localhost:4000';
+
+/**
+ * HSTS for HTTPS hosts only (Netlify, Tailscale Serve). Not sent by
+ * `vite preview`: browsers ignore HSTS over plain-HTTP localhost anyway.
+ */
+export const HSTS = 'max-age=31536000; includeSubDomains';
+
 export interface CspOptions {
   /** Default origin of the crate-stream API, e.g. http://localhost:4000. */
   apiOrigin: string;
@@ -81,4 +90,28 @@ export function securityHeaders(opts: CspOptions): Record<string, string> {
     'Cross-Origin-Opener-Policy': 'same-origin',
     'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=()',
   };
+}
+
+/** Production headers for a deployed HTTPS host: the preview policy + HSTS. */
+export function productionHostHeaders(apiOrigin: string = DEFAULT_API_ORIGIN): Record<string, string> {
+  return { ...securityHeaders({ apiOrigin }), 'Strict-Transport-Security': HSTS };
+}
+
+/**
+ * Netlify `_headers` file contents (web/public/_headers, copied into dist/ by
+ * Vite). Generated from this module so the deployed policy can't drift from
+ * the one `vite preview` serves: regenerate with `npm run headers -w web`;
+ * `web/test/headers.test.ts` fails if the committed file is stale.
+ *
+ * No `upgrade-insecure-requests`: it would rewrite a user's
+ * `http://localhost` API calls to https and break local use.
+ */
+export function renderNetlifyHeaders(apiOrigin: string = DEFAULT_API_ORIGIN): string {
+  const lines = [
+    '# GENERATED from web/csp.ts by `npm run headers -w web`. Do not edit by hand:',
+    '# web/test/headers.test.ts fails if this file drifts from csp.ts.',
+    '/*',
+    ...Object.entries(productionHostHeaders(apiOrigin)).map(([name, value]) => `  ${name}: ${value}`),
+  ];
+  return `${lines.join('\n')}\n`;
 }

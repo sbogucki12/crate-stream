@@ -10,7 +10,8 @@
     "typecheck": "tsc -p tsconfig.app.json && tsc -p tsconfig.node.json",
     "preview": "vite preview",
     "test": "vitest run",
-    "icons": "node scripts/generate-icons.mjs"
+    "icons": "node scripts/generate-icons.mjs",
+    "headers": "node scripts/generate-headers.ts"
   },
   "dependencies": {
     "react": "^19.3.1",

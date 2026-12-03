@@ -15,13 +15,13 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SKIP_DIRS = new Set(['node_modules', 'dist', '.git', 'data', 'coverage']);
 const SKIP_FILES = new Set(['.env', 'package-lock.json']);
 const TEXT_EXT =
-  /\.(ts|tsx|js|mjs|cjs|json|md|html|css|yml|yaml|toml|example|webmanifest|svg|txt)$|^(\.gitignore|\.gitattributes|\.nvmrc|LICENSE)$/;
+  /\.(ts|tsx|js|mjs|cjs|json|md|html|css|yml|yaml|toml|example|webmanifest|svg|txt)$|^(\.gitignore|\.gitattributes|\.nvmrc|LICENSE|_headers)$/;
 /**
  * Public-facing surfaces that MUST be covered. If a refactor ever stops these
  * from being scanned (renamed dir, new skip rule), the check fails loudly
  * instead of silently passing.
  */
-const REQUIRED = ['explainer_site/index.html', 'explainer_site/app.js', 'explainer_site/styles.css', 'netlify.toml', 'README.md'];
+const REQUIRED = ['explainer_site/index.html', 'explainer_site/app.js', 'explainer_site/styles.css', 'netlify.toml', 'README.md', 'web/public/_headers'];
 
 const RULES = [
   { name: 'Windows user profile path', re: /[A-Za-z]:\\+Users\\+(?!Public\\)[A-Za-z0-9._-]+/i },
