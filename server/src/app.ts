@@ -55,10 +55,13 @@ export async function buildApp(opts: BuildAppOptions): Promise<FastifyInstance> 
   await app.register(helmet, {
     // The API serves JSON and audio only, never HTML, so the tightest CSP applies.
     contentSecurityPolicy: { directives: { defaultSrc: ["'none'"], frameAncestors: ["'none'"] } },
-    // The PWA (e.g. localhost:5173) and API (localhost:4000) are same-site but
-    // cross-origin; `same-site` lets the PWA load audio while still blocking
-    // embedding by unrelated sites. Revisit if they are deployed cross-site.
-    crossOriginResourcePolicy: { policy: 'same-site' },
+    // Strictest default for every route. CORP only governs `no-cors` loads
+    // (e.g. <img>/<audio> without `crossorigin`); the PWA's fetch() calls are
+    // CORS-mode and governed by the CORS policy below, so JSON is unaffected.
+    // The audio stream route alone overrides this to `cross-origin` (see
+    // routes/tracks.ts), because the PWA and API are deployed on different
+    // sites (e.g. *.netlify.app -> *.ts.net).
+    crossOriginResourcePolicy: { policy: 'same-origin' },
   });
 
   // --- CORS: exactly one allowed origin -------------------------------------

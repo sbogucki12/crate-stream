@@ -262,6 +262,50 @@ describe('CORS & security headers', () => {
     expect(String(res.headers['access-control-allow-headers']).toLowerCase()).toContain('range');
   });
 
+  describe('Cross-Origin-Resource-Policy', () => {
+    const CORP = 'cross-origin-resource-policy';
+    const ticketUrl = async (id: string) =>
+      (await app.inject({ method: 'POST', url: `/api/tracks/${id}/stream-ticket`, headers: AUTH })).json<StreamTicketResponse>().url;
+
+    it('keeps same-origin on JSON routes (list, stats, health, ticket minting)', async () => {
+      const list = await app.inject({ method: 'GET', url: '/api/tracks', headers: AUTH });
+      expect(list.statusCode).toBe(200);
+      expect(list.headers[CORP]).toBe('same-origin');
+      expect((await app.inject({ method: 'GET', url: '/api/stats', headers: AUTH })).headers[CORP]).toBe('same-origin');
+      expect((await app.inject({ method: 'GET', url: '/api/health' })).headers[CORP]).toBe('same-origin');
+      const mint = await app.inject({ method: 'POST', url: `/api/tracks/${flac.id}/stream-ticket`, headers: AUTH });
+      expect(mint.statusCode).toBe(200);
+      expect(mint.headers[CORP]).toBe('same-origin');
+    });
+
+    it('sets cross-origin on the audio stream (bearer, full and ranged)', async () => {
+      const full = await app.inject({ method: 'GET', url: `/api/tracks/${flac.id}/stream`, headers: AUTH });
+      expect(full.statusCode).toBe(200);
+      expect(full.headers[CORP]).toBe('cross-origin');
+      const ranged = await app.inject({ method: 'GET', url: `/api/tracks/${mp3.id}/stream`, headers: { ...AUTH, range: 'bytes=0-99' } });
+      expect(ranged.statusCode).toBe(206);
+      expect(ranged.headers[CORP]).toBe('cross-origin');
+      // A single value, not a helmet + route duplicate (which would arrive as an array).
+      expect(typeof ranged.headers[CORP]).toBe('string');
+    });
+
+    it('sets cross-origin on the ticket-authenticated stream <audio> actually loads (GET and HEAD)', async () => {
+      const url = await ticketUrl(flac.id);
+      const get = await app.inject({ method: 'GET', url, headers: { range: 'bytes=0-' } });
+      expect(get.statusCode).toBe(206);
+      expect(get.headers[CORP]).toBe('cross-origin');
+      const head = await app.inject({ method: 'HEAD', url });
+      expect(head.statusCode).toBe(200);
+      expect(head.headers[CORP]).toBe('cross-origin');
+    });
+
+    it('does not relax CORP on stream requests that fail auth', async () => {
+      const res = await app.inject({ method: 'GET', url: `/api/tracks/${flac.id}/stream` });
+      expect(res.statusCode).toBe(401);
+      expect(res.headers[CORP]).toBe('same-origin');
+    });
+  });
+
   it('sets helmet headers and a locked-down CSP', async () => {
     const res = await app.inject({ method: 'GET', url: '/api/health' });
     expect(res.headers['x-content-type-options']).toBe('nosniff');

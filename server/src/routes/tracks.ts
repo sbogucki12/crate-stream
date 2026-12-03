@@ -169,7 +169,13 @@ export async function trackRoutes(app: FastifyInstance, { repo, jail, tickets }:
         .header('Last-Modified', lastModified)
         // Private: responses are behind a bearer token and must never be
         // stored by shared caches/proxies.
-        .header('Cache-Control', 'private, no-cache');
+        .header('Cache-Control', 'private, no-cache')
+        // `<audio src>` is a no-cors load. With the PWA on another site
+        // (Netlify -> Tailscale Serve), Helmet's `same-origin` CORP makes
+        // Chrome abort the stream after the first 206 (MEDIA_ERR_SRC_NOT_SUPPORTED).
+        // Only this route relaxes it, and only after auth passed: every request
+        // here carried the bearer token or a ticket bound to this one track.
+        .header('Cross-Origin-Resource-Policy', 'cross-origin');
 
       // If-Range (RFC 9110 §13.1.5): only honour Range when the client's
       // validator still matches; otherwise send the whole (changed) file.
