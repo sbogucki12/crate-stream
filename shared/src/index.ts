@@ -92,3 +92,5 @@ export interface ApiError {
 export interface HealthResponse {
   status: 'ok';
 }
+
+export { CAMELOT_KEYS, getCompatibleCamelotKeys, parseCamelotKey } from './camelot.js';

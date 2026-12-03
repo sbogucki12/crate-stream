@@ -6,6 +6,7 @@ import {
   DEFAULT_TICKET_TTL_SECONDS,
   deriveTicketKey,
   MAX_TICKET_TTL_SECONDS,
+  ticketTtlForDuration,
 } from '../src/security/streamTicket.js';
 
 // Clearly-fake test secrets — never real credentials.
@@ -149,5 +150,41 @@ describe('redactUrlForLog', () => {
     ['/api/tracks', '/api/tracks'],
   ])('%s → %s', (input, expected) => {
     expect(redactUrlForLog(input)).toBe(expected);
+  });
+});
+
+describe('ticketTtlForDuration', () => {
+  it.each([
+    [null, 600],
+    [undefined, 600],
+    [0, 600],
+    [3, 600], // short fixture: floor wins
+    [299.5, 600], // ceil(599) still below the floor
+    [300, 600], // exactly 2x = 600
+    [300.2, 601], // ceil(600.4)
+    [420.5, 841], // 7-min extended mix
+    [1799.6, 3600], // ceil(3599.2) = 3600
+    [1800, 3600], // exactly at the cap
+    [5400, 3600], // 90-min DJ set: capped
+  ])('duration %s s -> %i s', (duration, expected) => {
+    expect(ticketTtlForDuration(duration)).toBe(expected);
+  });
+
+  it.each([Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY, -100])(
+    'falls back to the default for nonsensical duration %s',
+    (duration) => {
+      expect(ticketTtlForDuration(duration)).toBe(DEFAULT_TICKET_TTL_SECONDS);
+    },
+  );
+
+  it('always yields a TTL the signer accepts and the verifier honours', () => {
+    for (const d of [0, 1, 299, 300.2, 1234.5, 1800, 99_999]) {
+      const ttl = ticketTtlForDuration(d);
+      expect(ttl).toBeGreaterThanOrEqual(DEFAULT_TICKET_TTL_SECONDS);
+      expect(ttl).toBeLessThanOrEqual(MAX_TICKET_TTL_SECONDS);
+      const { exp, sig } = signer.signStreamTicket(TRACK, ttl, NOW);
+      expect(signer.verifyStreamTicket(TRACK, exp, sig, NOW + (ttl - 1) * 1000)).toBe(true);
+      expect(signer.verifyStreamTicket(TRACK, exp, sig, NOW + ttl * 1000)).toBe(false);
+    }
   });
 });

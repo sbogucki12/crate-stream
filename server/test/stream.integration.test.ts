@@ -322,6 +322,67 @@ describe('POST /api/tracks/:id/stream-ticket', () => {
     expect(new Date(body.expiresAt).getTime()).toBe(exp * 1000);
   });
 
+  describe('duration-aware TTL', () => {
+    // Synthetic index rows (no file needed: minting only looks the id up).
+    const longTracks = [
+      { id: 'd0d0d0d0-0000-8000-8000-000000000001', durationSec: 420.5, ttl: 841 }, // extended mix
+      { id: 'd0d0d0d0-0000-8000-8000-000000000002', durationSec: 5400, ttl: 3600 }, // 90-min set: capped
+      { id: 'd0d0d0d0-0000-8000-8000-000000000003', durationSec: null, ttl: 600 }, // unknown length
+    ];
+
+    beforeAll(() => {
+      for (const t of longTracks) {
+        repo.upsert(
+          {
+            id: t.id,
+            relPath: `Synthetic/${t.id}.mp3`,
+            title: 'Synthetic Long Mix',
+            artist: 'Fixture',
+            album: null,
+            durationSec: t.durationSec,
+            format: 'mp3',
+            bitrate: 320_000,
+            bpm: 124,
+            camelotKey: '8A',
+            energy: 7,
+            sizeBytes: 1,
+            mtimeMs: 0,
+          },
+          1,
+        );
+      }
+    });
+
+    afterAll(() => {
+      for (const t of longTracks) db.prepare('DELETE FROM tracks WHERE id = ?').run(t.id);
+    });
+
+    it('keeps the 600 s floor for a short track', async () => {
+      const body = (await app.inject({ method: 'POST', url: ticketUrl(flac.id), headers: AUTH })).json<StreamTicketResponse>();
+      expect(flac.durationSec).toBeLessThan(300);
+      expect(body.ttlSeconds).toBe(600);
+    });
+
+    it.each(longTracks)('issues ttl $ttl s for durationSec $durationSec', async ({ id, ttl }) => {
+      const beforeSec = Math.floor(Date.now() / 1000);
+      const res = await app.inject({ method: 'POST', url: ticketUrl(id), headers: AUTH });
+      const afterSec = Math.floor(Date.now() / 1000);
+      expect(res.statusCode).toBe(200);
+      const body = res.json<StreamTicketResponse>();
+      expect(body.ttlSeconds).toBe(ttl);
+      const exp = Number(new URL(body.url, 'http://test.invalid').searchParams.get('exp'));
+      expect(exp).toBeGreaterThanOrEqual(beforeSec + ttl);
+      expect(exp).toBeLessThanOrEqual(afterSec + ttl);
+      expect(new Date(body.expiresAt).getTime()).toBe(exp * 1000);
+    });
+
+    it('a capped long-mix ticket is accepted by the stream route (auth passes; file is absent so 404, not 401)', async () => {
+      const body = (await app.inject({ method: 'POST', url: ticketUrl(longTracks[1]!.id), headers: AUTH })).json<StreamTicketResponse>();
+      const res = await app.inject({ method: 'GET', url: body.url });
+      expect(res.statusCode).toBe(404);
+    });
+  });
+
   it('is allowed by CORS preflight from the configured origin', async () => {
     const res = await app.inject({
       method: 'OPTIONS',

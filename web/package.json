@@ -2,13 +2,15 @@
   "name": "@crate-stream/web",
   "version": "0.1.0",
   "private": true,
-  "description": "Pixel-first PWA client for crate-stream (UI arrives in Milestone 2).",
+  "description": "Pixel-first DJ crate PWA client for crate-stream.",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "npm run typecheck && vite build",
     "typecheck": "tsc -p tsconfig.app.json && tsc -p tsconfig.node.json",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "vitest run",
+    "icons": "node scripts/generate-icons.mjs"
   },
   "dependencies": {
     "react": "^19.3.1",
@@ -21,6 +23,7 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.0",
     "typescript": "^7.0.2",
-    "vite": "^8.4.0"
+    "vite": "^8.4.0",
+    "vitest": "^5.1.2"
   }
 }

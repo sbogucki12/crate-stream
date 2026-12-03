@@ -1,36 +1,39 @@
 /**
- * Placeholder shell. The real UI (library browser, player, auth flow) is
- * Milestone 2. For now this proves the build, the CSP (no inline scripts or
- * styles), and connectivity to the API's public health probe.
+ * Top-level routing: Connect screen ↔ crate (live server or demo).
+ * Credentials come only from the user (Connect form → localStorage); the
+ * bundle contains no secrets.
  */
-import { useEffect, useState } from 'react';
-import type { HealthResponse } from '@crate-stream/shared';
-
-const API_ORIGIN = import.meta.env.VITE_API_ORIGIN ?? 'http://localhost:4000';
-
-type Status = 'checking' | 'ok' | 'unreachable';
+import { useCallback, useState } from 'react';
+import { ConnectScreen } from './components/ConnectScreen';
+import { CrateScreen, type Session } from './components/CrateScreen';
+import { clearConnection, loadConnection } from './lib/storage';
 
 export function App() {
-  const [status, setStatus] = useState<Status>('checking');
+  const [session, setSession] = useState<Session | null>(() => {
+    const conn = loadConnection();
+    return conn ? { kind: 'live', conn } : null;
+  });
+  const [notice, setNotice] = useState<string | null>(null);
 
-  useEffect(() => {
-    const controller = new AbortController();
-    fetch(`${API_ORIGIN}/api/health`, { signal: controller.signal })
-      .then((res) => (res.ok ? (res.json() as Promise<HealthResponse>) : Promise.reject(new Error(String(res.status)))))
-      .then((body) => setStatus(body.status === 'ok' ? 'ok' : 'unreachable'))
-      .catch(() => {
-        if (!controller.signal.aborted) setStatus('unreachable');
-      });
-    return () => controller.abort();
-  }, []);
-
-  return (
-    <main className="shell">
-      <h1>crate-stream</h1>
-      <p className="tagline">Your crate, streamed. UI coming in Milestone 2.</p>
-      <p className={`status status-${status}`}>
-        API: {status === 'checking' ? 'checking…' : status === 'ok' ? 'online' : 'unreachable'}
-      </p>
-    </main>
+  const exit = useCallback(
+    (reason?: string) => {
+      // Leaving a live session (Disconnect or token rejected) drops the token.
+      if (session?.kind === 'live') clearConnection();
+      setSession(null);
+      setNotice(reason ?? null);
+    },
+    [session],
   );
+
+  if (!session) {
+    return (
+      <ConnectScreen
+        key={notice ?? ''}
+        notice={notice}
+        onConnected={(conn) => setSession({ kind: 'live', conn })}
+        onDemo={() => setSession({ kind: 'demo' })}
+      />
+    );
+  }
+  return <CrateScreen session={session} onExit={exit} />;
 }

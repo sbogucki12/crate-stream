@@ -3,20 +3,20 @@
 > Hand-off document between work sessions (human, Gemini, Claude Code). Read this first.
 
 **Last updated:** 2026-12-02
-**Current milestone:** ✅ M0 + M1 complete, human-verified, and public. ✅ **M2A (signed stream tickets) complete** locally (committed, not pushed).
+**Current milestone:** ✅ M0 + M1 complete, human-verified, and public. ✅ M2A (signed stream tickets) complete. ✅ **M2B (Pixel-first DJ crate PWA) complete** locally (committed, not pushed; M2A is also still unpushed).
 
 **Public surfaces:**
 - **Source:** https://github.com/sbogucki12/crate-stream. Public. Milestone 1 pushed; local `main` was in sync with `origin/main` when checked on 2026-12-01. **Secret Protection and Push Protection are enabled** (confirmed by the owner; these settings are only visible to repo admins, so the assistant couldn't read them).
 - **Explainer site:** https://crate-stream.netlify.app. Live and auto-deployed from `main` via `netlify.toml`. On 2026-12-01 it returned HTTP 200 with the production headers: CSP `default-src 'none'` (no `'unsafe-inline'`), `X-Frame-Options: DENY`, `nosniff`, `no-referrer`.
 - **Branding:** the site uses the public **BOGOODSKI** identity (DJ sets on TikTok, **BOGOODSKIRuns**) and links to https://bogoodski.dev and https://bogoodski.com. The legal name appears only in `LICENSE`.
-**Next milestone:** M2B: Pixel PWA UI (token onboarding, library browser, player using stream tickets)
+**Next milestone:** M2C: always-on MSI host + Tailscale Serve (HTTPS for both PWA and API) + a real Pixel test (install, lock-screen controls, long-mix ticket refresh over the tunnel).
 
 **Roadmap** (mirrors the explainer site's tracker; keep both in sync):
 - **M0 & M1:** Read-Only Indexer, Path Jail & Range Streaming. ✅ Complete
 - **M2:** Signed Stream URLs, Pixel PWA & Zero-Trust Tunnel. 🚧 In progress
   - **M2A:** Short-lived HMAC signed stream tickets. ✅ Complete
-  - **M2B:** Pixel PWA UI. ⏭ Next
-  - **M2C:** Zero-trust tunnel. 🗓 Planned
+  - **M2B:** Pixel-first DJ crate PWA. ✅ Complete
+  - **M2C:** MSI always-on + Tailscale Serve + real Pixel test. ⏭ Next
 - **M3:** Offline Pinning & Production Hardening. 🗓 Planned
 
 ### End-of-milestone SOP
@@ -42,7 +42,12 @@
 | **M2A:** HMAC-SHA256 stream tickets (`POST /api/tracks/:id/stream-ticket`; stream route accepts Bearer **or** `?exp=&sig=` bound to `:id`) | ✅ | `server/test/streamTicket.test.ts`; ticket suites in `stream.integration.test.ts` (206 with ticket and no Bearer; 401 for expired, tampered, wrong-track, other-secret and over-TTL tickets; tickets can't unlock other routes) |
 | **M2A:** ticket query params redacted from request logs | ✅ | integration test captures real log output; mutation-checked (fails with the serializer removed) |
 | Web PWA scaffold with strict CSP; `build` + `preview` parity | ✅ | `vite preview` verified serving the production CSP |
-| Tests | ✅ **184 / 184 passing** (5 files) | `npm test` |
+| **M2B:** duration-aware ticket TTL `min(3600, max(600, ceil(2 × durationSec)))` | ✅ | `ticketTtlForDuration` unit table (incl. NaN/∞/negative) + integration tests (420.5 s → 841, 5400 s → 3600, null → 600, short fixture → 600) |
+| **M2B:** `getCompatibleCamelotKeys` in `shared/` (exact, ±1 with 12↔1 wrap, relative major/minor) | ✅ | `shared/test/camelot.test.ts`: `8A`, `1A`, `12B`, two-digit keys, symmetry over all 24 keys, 17 invalid inputs |
+| **M2B:** PWA: Connect screen (URL + token in `localStorage` only, Disconnect / Clear), Try Demo Crate (8 synthetic tracks, Web Audio tones), crate browser (instant search, Camelot key + Harmonic Match, min energy, FLAC/MP3), sticky player (scrub, prev/next, **Remain** countdown), ticket auto-refresh, Media Session | ✅ | headless Chrome E2E (below); `web/test/*` |
+| **M2B:** PWA CSP allows user-chosen `https:` / loopback API origins; `script-src 'self'` unchanged, zero `unsafe-inline` | ✅ | `web/test/csp.test.ts`; 0 CSP violations in E2E |
+| **M2B:** installable PWA (manifest, 192/512 PNG + maskable + SVG icons, shell-only service worker) | ✅ | Chrome `Page.getInstallabilityErrors` → none; `Page.getAppManifest` → no errors |
+| Tests | ✅ **261 / 261 passing** (9 files: shared 28, server 205, web 28) | `npm test` |
 | Real-library read-only smoke test | ✅ | `npm run scan:report` (in-memory index, terminal-only output) |
 | MIT `LICENSE`, README narrative | ✅ | |
 | `npm audit` | ✅ 0 vulnerabilities | |
@@ -67,6 +72,27 @@ The owner's real collection (~4.2k tracks, ~99% 320 kbps MP3, the rest FLAC) was
 The smoke test surfaced two real-world key formats beyond MIK comments, both now handled and unit-tested: Beatport musical keys (`Fmin`, `Gbmaj`) and Traktor **Open Key** (`4d` → `11B`).
 
 **Blog highlight: `server/src/security/pathJail.ts`.** It's the clearest example of defense in depth in the codebase. (1) It *rejects* rather than sanitises: `..`, absolute/drive/UNC paths, NUL bytes, Win32 dot-space segments, NTFS streams. (2) It checks containment with `path.relative`, not `startsWith`, which avoids the `/music` vs `/music-evil` bug. (3) It canonicalises with `realpath` and re-checks, which catches symlink and junction escapes. (4) It runs again on *every* stream request, so even a tampered DB row can't escape (proven by an integration test). Against ~4.2k real files it rejected nothing legitimate.
+
+### Milestone 2B verification (headless Chrome, Pixel width)
+
+`npm run build && npm run preview -w web` plus the real API (`node server/dist/index.js`) against a **synthetic** library: three decodable FLACs generated at runtime with sine tones (one 10 minutes long, so seeks need real Range requests), a random throwaway token, and everything in a temp dir. Chrome 158 headless was driven over the DevTools protocol at **412×915 @2.625x, mobile + touch emulation**. **41 / 41 checks passed:**
+
+| Area | Result |
+| --- | --- |
+| CSP / console / network | Preview sends the production CSP; **0 CSP violations**, **0 console errors or warnings** (other than the one `401` the harness forces on purpose), **0 third-party requests** |
+| Layout | **0 px horizontal overflow** on the Connect, demo, demo + player, and live screens; top-bar items don't collide or wrap; every filter and row control is ≥ 44 px tall |
+| PWA | Manifest has no errors; Chrome reports **no installability errors**; service worker registered |
+| Server TTL (live) | 600 s track → `ttlSeconds` 1200; 30 s and 45 s tracks → 600 |
+| Demo crate | 8 tracks; `8A` exact → 1; Harmonic `8A` → `7A 8A 8B 9A` (exact badge amber, compatible keys cyan); + FLAC → 2; energy ≥ 8 → 3; search; synthesized tone plays; Remain countdown; next track; Media Session metadata `8A · Energy 6 · 124 BPM · FLAC` |
+| Live | Connect stores the token only in `localStorage`, with no cookies; one ticket mint, then the `<audio>` streams with `206`; a seek to 400 s issues `Range: bytes=…` → `206` and lands at 6:41; pause/resume updates Media Session `playbackState`; tapping the now-playing key badge → harmonic list |
+| Ticket expiry | Page clock moved past `expiresAt`, then a seek: exactly **one** re-mint, position restored (2:31 after seeking to 150 s), still playing |
+| 401 mid-listen | The harness answers the next stream Range request with `401`: exactly **one** quiet re-mint, resumes at 8:43 (seek target 520 s), **no error shown** |
+| Disconnect | Token removed, server URL kept; "Clear saved token" also removes the URL |
+| Logs | Server log grepped for the token and for `sig=` values: **0 hits** |
+
+Two bugs were found and fixed during this run: (1) Chrome rejects `http://[::1]:*` as a CSP host-source and logs a console error, so IPv6 loopback was dropped from the CSP and the Connect validator, and a unit test now guards against it; (2) at 412 px the BOGOODSKI tag overlapped the server chip in the top bar, so the brand now stacks and a collision check was added.
+
+*Not covered by this run (M2C):* a real Pixel device, real lock-screen and Bluetooth hardware, the Android "Install app" prompt itself, and HTTPS via Tailscale Serve.
 
 ### Verification notes
 - On Windows without Developer Mode, **file** symlinks can't be created, so `blocks file symlink escapes` returns early (vacuous pass) there. **Directory junctions** work without admin, so directory-link escape tests *did* run. On Linux/macOS every link test runs.
@@ -95,14 +121,23 @@ The smoke test surfaced two real-world key formats beyond MIK comments, both now
 18. **Playback auth = short-lived signed stream tickets (M2A).** `POST /api/tracks/:id/stream-ticket` → `/api/tracks/:id/stream?exp=&sig=`, HMAC-SHA256 over `trackId:exp`, key = HKDF(API_TOKEN, salt `crate-stream:ticket:v1`), 600 s TTL (3600 s cap on sign and verify). Ticket URLs reuse the existing stream route (rather than a separate `/api/s/:id`) so there is one streaming code path; ticket auth is opt-in per route via `acceptsStreamTicket`. Bearer stays valid on the stream route for future `fetch()`-based offline pinning. See ARCHITECTURE §4.
 19. **Ticket signer is a factory** (`createStreamTicketSigner(apiToken)`) rather than module-level state, so the derived key is never a global and tests can use independent keys.
 20. **Log redaction is non-optional.** `buildApp` always applies the Authorization redaction and the `exp`/`sig` URL serializer on top of any caller-supplied logger options.
+21. **Token storage = `localStorage`, user-entered (M2B).** Survives app restarts (essential for an installed PWA), with zero secrets in the bundle. Risk: any script on the origin can read it, so the defence is the strict `script-src 'self'` CSP with no inline code, plus React escaping tag text. Disconnect removes the token, and a `401` from the API removes it automatically. *Rejected:* memory-only (re-paste on every launch), and IndexedDB (same XSS exposure, more code).
+22. **PWA CSP widens `connect-src`/`media-src` only, to `https:` + `http://localhost:*` + `http://127.0.0.1:*`.** The server URL is chosen at runtime, so it can't be named at build time. Plain-HTTP non-loopback hosts are excluded on purpose (the bearer token would travel in cleartext) and are also refused by the Connect screen. IPv6 `[::1]` is omitted because CSP can't express it. `script-src` stays `'self'`.
+23. **Duration-aware ticket TTL:** `min(3600, max(600, ceil(2 × durationSec)))`. A paused or replayed extended mix doesn't strand the listener, and the 3600 s cap (already enforced at verify time) bounds exposure. Short tracks keep 600 s.
+24. **Filtering is client-side.** The whole crate (~4.2k rows ≈ a few hundred KB JSON) loads once in pages of 500, so search and **Harmonic Match** (a multi-key OR the server API doesn't offer) are instant, with no network round-trip per keystroke. `content-visibility: auto` replaces a virtualisation library.
+25. **Ticket refresh policy:** proactively re-mint when < 30 s remain *before* a resume or seek; reactively re-mint on a media `error` (a `401` surfaces only as a generic media error), at most twice in a row, restoring the last known-good position. The queue is the filtered list at the moment of the tap.
+26. **Camelot compatibility lives in `shared/`** (`getCompatibleCamelotKeys`), so the web filter and any future server-side harmonic query agree. Order: `[exact, −1, +1, relative]`; invalid input → `[]`.
+27. **Demo crate is synthesised on-device** (OfflineAudioContext → WAV `blob:`), so there is no media in the repo, no network, and it works for public visitors. It uses obviously synthetic names and an id prefix (`de300000-…`).
+28. **Service worker caches the shell only** and never intercepts API or audio requests (they carry credentials). It registers only in production builds and in a secure context.
+29. **PNG icons are generated by a zero-dependency script** (`web/scripts/generate-icons.mjs`, supersampled raster + `node:zlib`) from the same geometry as `icon.svg`, so they're reproducible without adding an image toolchain.
 
 ## Next steps (Milestone 2: Signed Stream URLs, Pixel PWA & Zero-Trust Tunnel)
 
-1. ~~Decide playback auth~~ ✅ Done in M2A (ADR 18). **M2B (next)** is the PWA UI: the player calls `POST /api/tracks/:id/stream-ticket` with the bearer token, sets `<audio src>` to the API origin + `url`, and re-mints shortly before `expiresAt` (or on a mid-track `error`, resuming at `currentTime`).
-2. Token onboarding screen: paste the token once and keep it in memory or IndexedDB. Decide and document.
-3. Library browser: search, Camelot-key and energy filters, virtualised list (large crates).
-4. Player: Media Session API (lock-screen controls on Pixel), gapless queue later.
-5. **Zero-trust tunnel:** private remote access without opening a router port (e.g. Tailscale or Cloudflare Tunnel with access policies). This also gives the PWA the HTTPS it needs for service workers and installability.
+1. ~~Decide playback auth~~ ✅ M2A (ADR 18). ~~PWA UI, token onboarding, library browser, Media Session~~ ✅ M2B (ADRs 21–29).
+2. **M2C (next):** run the server always-on on the MSI host (e.g. a Windows service or scheduled task, `HOST=127.0.0.1`), and expose **both** the PWA (`web/dist` served with the headers from `web/csp.ts`) and the API over HTTPS with **Tailscale Serve** (tailnet-only, no router port). Set `ALLOWED_ORIGIN` to the PWA's `https://…ts.net` origin.
+3. **Real Pixel test (M2C):** Android "Install app", lock-screen and Bluetooth controls, a long mix past its first ticket, airplane-mode toggle mid-track, and screen-off playback.
+4. Decide whether the public Netlify site should also host the PWA's demo crate (e.g. at `/app/`). That needs its own CSP block in `netlify.toml`.
+5. Gapless / pre-buffered next track; a queue view.
 6. CI (GitHub Actions: `npm ci`, `npm test`, `npm run typecheck`, `npm audit`, `check:secrets`) on every push and PR. ~~Connect Netlify~~ and ~~enable secret scanning/push protection~~ are done.
 7. Optional hardening: fd-based realpath re-verification (closes the TOCTOU noted in ARCHITECTURE §2.1), and a file watcher for incremental rescans.
 

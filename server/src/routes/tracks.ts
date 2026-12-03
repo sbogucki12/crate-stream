@@ -10,7 +10,7 @@ import type { ApiError, AudioFormat, LibraryStats, StreamTicketResponse, TrackLi
 import { toPublicTrack, type TrackRepository } from '../db.js';
 import { parseRangeHeader } from '../http/range.js';
 import { PathJailError, type PathJail } from '../security/pathJail.js';
-import { DEFAULT_TICKET_TTL_SECONDS, type StreamTicketSigner } from '../security/streamTicket.js';
+import { ticketTtlForDuration, type StreamTicketSigner } from '../security/streamTicket.js';
 
 const MIME_TYPES: Readonly<Record<AudioFormat, string>> = {
   flac: 'audio/flac',
@@ -100,17 +100,20 @@ export async function trackRoutes(app: FastifyInstance, { repo, jail, tickets }:
     { schema: { params: ID_PARAMS_SCHEMA } },
     async (request, reply): Promise<StreamTicketResponse | FastifyReply> => {
       const { id } = request.params;
-      if (!repo.findById(id)) return notFound(reply);
+      const record = repo.findById(id);
+      if (!record) return notFound(reply);
 
+      // Long tracks (extended mixes, DJ sets) get longer tickets, capped at 1 h.
+      const ttlSeconds = ticketTtlForDuration(record.durationSec);
       const nowMs = Date.now();
-      const { exp, sig } = tickets.signStreamTicket(id, DEFAULT_TICKET_TTL_SECONDS, nowMs);
+      const { exp, sig } = tickets.signStreamTicket(id, ttlSeconds, nowMs);
       const query = new URLSearchParams({ exp, sig });
       // The URL is itself a credential: forbid every cache from storing it.
       reply.header('Cache-Control', 'no-store');
       return {
         url: `/api/tracks/${encodeURIComponent(id)}/stream?${query.toString()}`,
         expiresAt: new Date(Number(exp) * 1000).toISOString(),
-        ttlSeconds: DEFAULT_TICKET_TTL_SECONDS,
+        ttlSeconds,
       };
     },
   );

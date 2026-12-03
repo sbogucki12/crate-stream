@@ -15,7 +15,7 @@
   "scripts": {
     "build": "npm run build -w shared && npm run build -w server && npm run build -w web",
     "typecheck": "npm run build -w shared && npm run typecheck -w server && npm run typecheck -w web",
-    "test": "npm run test -w server",
+    "test": "npm run build -w shared && npm run test -w shared && npm run test -w server && npm run test -w web",
     "dev:server": "npm run dev -w server",
     "dev:web": "npm run dev -w web",
     "scan": "npm run scan -w server",

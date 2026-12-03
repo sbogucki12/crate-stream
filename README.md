@@ -2,7 +2,7 @@
 
 A **security-first, self-hosted music streaming server** for your own FLAC and MP3 library, paired with a **Pixel-first Progressive Web App**. Built for DJs and collectors who want their crate — with Mixed In Key Camelot keys and energy levels — available on their phone, without handing the library to a third-party service.
 
-> **Status:** Milestone 1 complete (read-only indexer + secure byte-range streaming API). The PWA UI arrives in Milestone 2. See [`manifest.md`](./manifest.md) for live status.
+> **Status:** Milestones 1, 2A and 2B complete: read-only indexer, secure byte-range streaming, signed stream tickets, and the Pixel-first DJ crate PWA (harmonic Camelot filter, Media Session lock-screen controls, and a no-server demo crate). Next: M2C, always-on host + Tailscale Serve. See [`manifest.md`](./manifest.md) for live status.
 
 ---
 
@@ -52,7 +52,7 @@ crate-stream/
 │  ├─ src/scanner.ts             # read-only library indexer
 │  ├─ src/mixedInKey.ts          # Camelot key / energy parsing
 │  └─ test/                      # Vitest unit + integration tests
-├─ web/      # Vite + React PWA scaffold (strict CSP; UI in Milestone 2)
+├─ web/      # Vite + React Pixel-first PWA (strict CSP, demo crate, Media Session)
 ├─ explainer_site/               # zero-framework static explainer site (deployed to Netlify)
 │  ├─ index.html                 # story, milestone tracker, telemetry, security spotlight
 │  ├─ styles.css                 # all styling; no inline styles (strict CSP)
@@ -105,6 +105,8 @@ Production-parity check for the PWA (serves the **exact** production CSP):
 ```bash
 npm run build && npm run preview -w web
 ```
+
+Open the PWA, enter your **Server URL** (e.g. `http://localhost:4000`) and **API token**, and tap **Connect**. Both are stored only in that browser's `localStorage`; **Disconnect** removes the token. No server? Tap **Try Demo Crate** to explore eight synthetic tracks whose tones are generated in the browser.
 
 ### Using the API
 

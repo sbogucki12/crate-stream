@@ -65,7 +65,7 @@
 - CORS uses an origin **function** that exactly matches `ALLOWED_ORIGIN`. Other origins get no `Access-Control-Allow-*` headers. Only `GET`/`HEAD`/`POST` (`POST` exists solely for bodiless ticket minting), only the `Authorization`/`Range`/`If-Range` request headers, and no credentials mode (we use bearer tokens, not cookies, so CSRF via ambient cookies doesn't apply).
 - `ALLOWED_ORIGIN` must be a bare origin. Paths and wildcards are rejected at boot.
 - The API sends Helmet headers plus `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'`, since it never serves HTML. `Cross-Origin-Resource-Policy: same-site` lets the PWA on another port of the same host load audio. Revisit this if the API and PWA are deployed on different sites.
-- The PWA CSP (`web/csp.ts`) is `script-src 'self'` with **no inline scripts or styles** in production, and `connect-src`/`media-src` are restricted to `'self'` plus the API origin. This matters because tag text (title/artist) is attacker-controllable input that will be rendered in Milestone 2. React escapes it by default, and CSP is the backstop. The dev server relaxes `script-src 'unsafe-inline'` and `ws:` for HMR only.
+- The PWA CSP (`web/csp.ts`) is `script-src 'self'` with **no inline scripts or styles** in production. Because the user picks the server at runtime (M2B), `connect-src`/`media-src` allow `'self'`, the build-time API origin, **any `https:` origin**, and **plain-HTTP loopback** (`http://localhost:*`, `http://127.0.0.1:*`), plus `blob:` media for the demo crate. Plain-HTTP LAN hosts are deliberately excluded (the token would cross the network in cleartext), and the Connect screen enforces the same rule. IPv6 `[::1]` is left out because CSP host-sources can't express IPv6 literals. Widening *where data may be fetched from* doesn't weaken the XSS defence, which rests on `script-src 'self'`. Tag text (title/artist) is attacker-controllable input: React escapes it, and CSP is the backstop. The dev server relaxes `script-src 'unsafe-inline'` and `ws:` for HMR only.
 - Only `VITE_`-prefixed variables reach the browser bundle. `vite.config.ts` loads the root `.env` with that prefix filter, so `API_TOKEN` can't be inlined by accident.
 
 ### 2.4 Secret and host-detail hygiene
@@ -110,13 +110,28 @@ Implemented in `server/src/security/streamTicket.ts`, `security/auth.ts`, and `r
 | Issuance | `POST /api/tracks/:id/stream-ticket`, **bearer only**, `404` if the id isn't indexed. Returns `{ url, expiresAt, ttlSeconds }` with `Cache-Control: no-store`. |
 | Signature | `sig = base64url(HMAC-SHA256(K, "<trackId>:<exp>"))`, `exp` = unix seconds. Both the id and the expiry are inside the MAC, so a ticket can't be moved to another track or extended. |
 | Key | `K = HKDF-SHA256(ikm = API_TOKEN, salt = "crate-stream:ticket:v1")`. The raw token is never the HMAC key, and changing the salt version invalidates every outstanding ticket. |
-| Lifetime | 600 s default, 3600 s hard cap enforced on **both** signing and verification (a validly-signed ticket claiming a longer life is still refused). |
+| Lifetime | Duration-aware (M2B): `min(3600, max(600, ceil(2 × durationSec)))`, so a 7-minute extended mix gets 841 s and a 90-minute set is capped at 3600 s; unknown durations get 600 s. The 3600 s hard cap is enforced on **both** signing and verification (a validly-signed ticket claiming a longer life is still refused). |
 | Verification | `exp` must be 1–12 ASCII digits and in the future; `sig` must be canonical unpadded base64url decoding to exactly 32 bytes; then `crypto.timingSafeEqual`. Repeated `exp`/`sig` params are rejected. Every failure is the same generic `401`. |
 | Scope | Only routes with `acceptsStreamTicket` honour tickets. The bearer header still works on the stream route, for `fetch()`-based offline pinning later. |
 | Leakage | Ticket query values are redacted from logs; Helmet's `Referrer-Policy: no-referrer` stops them leaking via `Referer`. |
 
 *Residual risk:* tickets are stateless bearer URLs, so anyone who obtains one can stream that one track until it expires; there is no per-ticket revocation. Mitigations: the short TTL, single-track binding, and rotating `API_TOKEN` (which revokes all tickets at once).
 
-## 5. Known design questions (carried into Milestone 2B+)
-- **Token storage in the PWA.** It's a long-lived bearer secret, so the decision is between memory-only, IndexedDB, and exchanging it for a short-lived session token.
-- **HTTPS on the LAN.** PWAs (service workers, installability) require a secure context off `localhost`.
+## 5. PWA client (M2B)
+
+`web/src/` is a React SPA with no router and no state library.
+
+| Concern | Design |
+| --- | --- |
+| Credentials | The user enters the server URL and token on the Connect screen. Both live **only** in `localStorage` (`lib/storage.ts`); nothing is compiled into the bundle. **Disconnect** removes the token; **Clear saved token** also forgets the URL. A `401` from the API drops the token and returns to Connect. |
+| Server URL | `lib/apiOrigin.ts` accepts `https://` anywhere or `http://localhost` / `127.0.0.1`, normalised to an origin, and rejects URLs with embedded credentials. It mirrors the CSP allow-list. |
+| Library | `fetchAllTracks` pages `GET /api/tracks` (500 per page) once, then search, Camelot key, **Harmonic Match** (`getCompatibleCamelotKeys` from `shared/`), min energy, and format all filter on-device, so filtering is instant. Rows use `content-visibility: auto` so large crates stay cheap to render. |
+| Playback | `lib/usePlayer.ts` owns one `<audio>` element and the queue (the filtered list at tap time). Tapping a track mints a ticket and sets `src`, and the browser handles Range/seeking. **Ticket refresh:** before a resume or seek, if the ticket has < 30 s left, it mints a new one, swaps `src`, and restores `currentTime`. On a media `error` (e.g. a `401` on a seek's Range request) it does the same, at most twice in a row, from the last known-good position. |
+| Media Session | Title and artist, plus `Key · Energy · BPM · format` in the album slot (the second line on Android lock screens). Handlers: play, pause, stop, previous, next, seekto, seekbackward, seekforward. `setPositionState` keeps the lock-screen scrubber in sync. |
+| Demo crate | Eight synthetic tracks (`lib/demo.ts`). Audio is a chord-and-kick loop rendered on-device with `OfflineAudioContext` in each track's key and BPM, then served as a WAV `blob:` URL. No network and no media in the repo. |
+| PWA | `manifest.webmanifest` with 192/512 PNG icons, a maskable icon, and an SVG. The PNGs are generated by `web/scripts/generate-icons.mjs` with zero dependencies. `public/sw.js` caches **only** same-origin shell files (network-first navigation, cache-first hashed `/assets/`) and never intercepts API or audio requests. It registers in production builds in a secure context only. |
+
+## 6. Known design questions (carried into M2C+)
+- **HTTPS off `localhost`.** Installability and service workers need a secure context, so the phone must reach both the PWA and the API over HTTPS. M2C plans Tailscale Serve for both.
+- **Single `ALLOWED_ORIGIN`.** The API's CORS allows exactly one PWA origin. Wherever the PWA is hosted (Tailscale Serve, or the public Netlify demo), the API's `ALLOWED_ORIGIN` must match it.
+- **Token in `localStorage`.** It is readable by any script on the origin, so the strict `script-src 'self'` CSP carries the weight. A future option is exchanging the long-lived token for a short-lived session token.

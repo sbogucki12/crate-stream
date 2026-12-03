@@ -11,3 +11,13 @@ createRoot(container).render(
     <App />
   </StrictMode>,
 );
+
+// Service worker: production only (it would fight Vite's HMR), and only in a
+// secure context (HTTPS or localhost), which browsers require anyway.
+if (import.meta.env.PROD && 'serviceWorker' in navigator && window.isSecureContext) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {
+      /* installability degrades gracefully */
+    });
+  });
+}

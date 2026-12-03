@@ -29,6 +29,19 @@ export const DEFAULT_TICKET_TTL_SECONDS = 600;
 /** Upper bound for both issuing and accepting tickets. */
 export const MAX_TICKET_TTL_SECONDS = 3600;
 
+/**
+ * Duration-aware ticket lifetime: twice the track's length, so a listener can
+ * pause, scrub back, or replay an extended mix or a long DJ set without the
+ * ticket expiring mid-listen. Clamped to [DEFAULT, MAX]: short tracks still get
+ * the default 600 s, and nothing ever exceeds the 3600 s hard cap that
+ * `verifyStreamTicket` enforces. Unknown, non-finite, or negative durations
+ * fall back to the default.
+ */
+export function ticketTtlForDuration(durationSec: number | null | undefined): number {
+  const d = typeof durationSec === 'number' && Number.isFinite(durationSec) && durationSec > 0 ? durationSec : 0;
+  return Math.min(MAX_TICKET_TTL_SECONDS, Math.max(DEFAULT_TICKET_TTL_SECONDS, Math.ceil(d * 2)));
+}
+
 /** `exp` is unix seconds: digits only, no sign, no exponent, no leading `+`. */
 const EXP_PATTERN = /^[0-9]{1,12}$/;
 /** base64url, unpadded. */
