@@ -53,18 +53,20 @@ crate-stream/
 │  ├─ src/mixedInKey.ts          # Camelot key / energy parsing
 │  └─ test/                      # Vitest unit + integration tests
 ├─ web/      # Vite + React Pixel-first PWA (strict CSP, demo crate, Media Session)
+│  ├─ csp.ts                     # single source of truth for the PWA's security headers
+│  └─ public/_headers            # Netlify headers for the PWA site (generated from csp.ts)
 ├─ explainer_site/               # zero-framework static explainer site (deployed to Netlify)
 │  ├─ index.html                 # story, milestone tracker, telemetry, security spotlight
 │  ├─ styles.css                 # all styling; no inline styles (strict CSP)
 │  ├─ app.js                     # progressive enhancement only (meter count-up)
-│  └─ favicon.svg
-├─ netlify.toml                  # publishes explainer_site/ with strict security headers
-└─ scripts/check-secrets.mjs     # pre-publish leak tripwire (also scans the site + netlify.toml)
+│  ├─ favicon.svg
+│  └─ _headers                   # Netlify headers for the explainer site (strict CSP)
+└─ scripts/check-secrets.mjs     # pre-publish leak tripwire (also scans both _headers files)
 ```
 
 ## Explainer site
 
-[`explainer_site/`](./explainer_site) is a self-contained static site that tells the project's story for non-engineers and engineers alike. It has no framework, no build step, no third-party fonts, analytics or scripts, and it runs under a CSP without `'unsafe-inline'`. Netlify deploys it straight from `netlify.toml`.
+[`explainer_site/`](./explainer_site) is a self-contained static site that tells the project's story for non-engineers and engineers alike. It has no framework, no build step, no third-party fonts, analytics or scripts, and it runs under a CSP without `'unsafe-inline'`. Netlify publishes the folder as-is (see [Deploying to Netlify](#deploying-to-netlify)).
 
 It is a **living document**, updated at the end of every milestone:
 
@@ -72,7 +74,18 @@ It is a **living document**, updated at the end of every milestone:
 2. **Telemetry strip:** refresh the numbers with **aggregate figures only**. Never put file paths, track titles, IPs or hostnames on the site.
 3. Run `npm run check:secrets`. It fails if the site contains personal paths, private IPs, emails or secret-shaped strings.
 
-Preview locally with any static server, for example `npx serve explainer_site`. On Netlify the security headers come from `netlify.toml`.
+Preview locally with any static server, for example `npx serve explainer_site`. On Netlify the security headers come from `explainer_site/_headers`.
+
+## Deploying to Netlify
+
+This repo deploys as **two independent Netlify sites**. Each one carries its own security headers in a `_headers` file inside the folder it publishes. There is deliberately **no root `netlify.toml`**: Netlify applies a root config to every site built from the repo, so it would override the PWA site's publish directory and headers. A test (`web/test/explainerHeaders.test.ts`) fails if one reappears.
+
+| Site | Publishes | Build command | Headers | CSP |
+| --- | --- | --- | --- | --- |
+| Explainer (`crate-stream.netlify.app`) | `explainer_site` | none (leave empty) | `explainer_site/_headers` (hand-written) | `default-src 'none'`: same-origin CSS/JS/SVG only, no network access |
+| PWA (`crate-stream-app.netlify.app`) | `web/dist` | `npm run build -w shared && npm run build -w web` | `web/public/_headers`, generated from `web/csp.ts` (`npm run headers -w web`) and copied into `web/dist/` by Vite | `script-src 'self'`; fetch/audio from `https:` or localhost API origins |
+
+Set the base directory (repo root), publish directory and build command in **each site's Netlify UI** (Site configuration → Build & deploy). Both CSPs are free of `'unsafe-inline'`, and tests pin both files: `web/test/headers.test.ts` checks the PWA file against `csp.ts`, and `web/test/explainerHeaders.test.ts` checks the explainer policy. The public PWA works fully in **Try Demo Crate** mode. To point it at a real server, that server's `ALLOWED_ORIGIN` must be the PWA site's origin.
 
 ## Setup
 

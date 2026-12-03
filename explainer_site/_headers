@@ -1,0 +1,26 @@
+# Netlify headers for the explainer site (crate-stream.netlify.app).
+# Publish directory: explainer_site, no build command. Set this in the site's
+# Netlify UI; there is deliberately no root netlify.toml (it would also apply
+# to the PWA site, crate-stream-app.netlify.app, built from web/dist).
+#
+# Strict security headers for every path. The CSP has no 'unsafe-inline' and
+# no 'unsafe-eval': the site uses only same-origin CSS, JS and SVG, with no
+# third-party fonts, analytics or embeds.
+/*
+  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'none'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; upgrade-insecure-requests
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: no-referrer
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Resource-Policy: same-origin
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+
+# Short revalidating cache for the site's only stylesheet and script; HTML
+# keeps Netlify's default (always revalidate). Exact paths rather than
+# wildcards so the rules match unambiguously.
+/styles.css
+  Cache-Control: public, max-age=3600, must-revalidate
+
+/app.js
+  Cache-Control: public, max-age=3600, must-revalidate

@@ -21,7 +21,14 @@ const TEXT_EXT =
  * from being scanned (renamed dir, new skip rule), the check fails loudly
  * instead of silently passing.
  */
-const REQUIRED = ['explainer_site/index.html', 'explainer_site/app.js', 'explainer_site/styles.css', 'netlify.toml', 'README.md', 'web/public/_headers'];
+const REQUIRED = [
+  'explainer_site/index.html',
+  'explainer_site/app.js',
+  'explainer_site/styles.css',
+  'explainer_site/_headers',
+  'web/public/_headers',
+  'README.md',
+];
 
 const RULES = [
   { name: 'Windows user profile path', re: /[A-Za-z]:\\+Users\\+(?!Public\\)[A-Za-z0-9._-]+/i },
@@ -73,6 +80,6 @@ if (findings.length) {
 }
 const siteFiles = [...scanned].filter((f) => f.startsWith('explainer_site/')).length;
 console.log(
-  `✓ Scanned ${scanned.size} files (incl. ${siteFiles} in explainer_site/ and netlify.toml): ` +
+  `✓ Scanned ${scanned.size} files (incl. ${siteFiles} in explainer_site/, plus both Netlify _headers files): ` +
     'no hardcoded personal paths, private IPs, emails, or secret-shaped strings found.',
 );

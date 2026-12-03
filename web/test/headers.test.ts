@@ -8,29 +8,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_API_ORIGIN, HSTS, productionHostHeaders, renderNetlifyHeaders, securityHeaders } from '../csp';
+import { parseHeaders as parse } from './helpers/parseHeaders';
 
 const FILE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../public/_headers');
 const raw = fs.readFileSync(FILE, 'utf8');
-
-/** Minimal Netlify `_headers` parser: path line, then indented `Name: value`. */
-function parse(text: string): Map<string, Record<string, string>> {
-  const rules = new Map<string, Record<string, string>>();
-  let current: Record<string, string> | null = null;
-  for (const line of text.split('\n')) {
-    if (!line.trim() || line.trimStart().startsWith('#')) continue;
-    if (!/^\s/.test(line)) {
-      current = {};
-      rules.set(line.trim(), current);
-      continue;
-    }
-    const i = line.indexOf(':');
-    if (!current || i < 0) throw new Error(`Malformed _headers line: ${line}`);
-    const name = line.slice(0, i).trim();
-    if (name in current) throw new Error(`Duplicate header ${name}`);
-    current[name] = line.slice(i + 1).trim();
-  }
-  return rules;
-}
 
 describe('web/public/_headers', () => {
   it('is byte-for-byte what csp.ts generates (run `npm run headers -w web` to fix)', () => {
