@@ -28,6 +28,9 @@ const REQUIRED = [
   'explainer_site/_headers',
   'web/public/_headers',
   'README.md',
+  'SECURITY.md',
+  'ARCHITECTURE.md',
+  'manifest.md',
 ];
 
 const RULES = [
@@ -35,6 +38,14 @@ const RULES = [
   { name: 'macOS home path', re: /\/Users\/(?!Shared\/)[A-Za-z0-9._-]+\// },
   { name: 'Linux home path', re: /\/home\/[A-Za-z0-9._-]+\// },
   { name: 'Private IPv4 address', re: /\b(?:10\.\d{1,3}|192\.168|172\.(?:1[6-9]|2\d|3[01]))\.\d{1,3}\.\d{1,3}\b/ },
+  // Tailscale assigns addresses from the CGNAT block 100.64/10 (second octet 64–127).
+  { name: 'Tailscale (CGNAT) IPv4 address', re: /\b100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d{1,3}\.\d{1,3}\b/ },
+  // A real MagicDNS name looks like <host>.tail<hex>.ts.net. Documented
+  // placeholders (example / tailnet / tail1234) are allowed.
+  {
+    name: 'Tailscale MagicDNS hostname',
+    re: /\b[a-z0-9-]+\.(?!(?:example|tailnet|tail1234)\.ts\.net\b)[a-z0-9-]+\.ts\.net\b/i,
+  },
   { name: 'Email address', re: /\b[A-Za-z0-9._%+-]+@(?!example\.)[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/ },
   { name: 'Private key block', re: /-----BEGIN [A-Z ]*PRIVATE KEY-----/ },
   { name: 'GitHub token', re: /\bgh[pousr]_[A-Za-z0-9]{30,}\b/ },

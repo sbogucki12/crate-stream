@@ -5,13 +5,15 @@
 #
 # Strict security headers for every path. The CSP has no 'unsafe-inline' and
 # no 'unsafe-eval': the site uses only same-origin CSS, JS and SVG, with no
-# third-party fonts, analytics or embeds.
+# third-party fonts, analytics or embeds. Permissions-Policy omits the retired
+# interest-cohort / browsing-topics features on purpose: current Chrome logs
+# "Unrecognized feature" warnings for them (see web/csp.ts).
 /*
   Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'none'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; upgrade-insecure-requests
   X-Content-Type-Options: nosniff
   X-Frame-Options: DENY
   Referrer-Policy: no-referrer
-  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), hid=(), bluetooth=(), midi=(), display-capture=()
   Cross-Origin-Opener-Policy: same-origin
   Cross-Origin-Resource-Policy: same-origin
   Strict-Transport-Security: max-age=31536000; includeSubDomains

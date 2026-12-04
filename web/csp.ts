@@ -37,6 +37,28 @@ export const USER_API_SOURCES: readonly string[] = [
   'http://127.0.0.1:*',
 ];
 
+/**
+ * Powerful features the PWA never uses, disabled for this page and any frame.
+ * Audio playback, Media Session and install need no permission here.
+ *
+ * Deliberately NOT listed: `interest-cohort` (FLoC) and `browsing-topics`
+ * (Topics). Both APIs are retired; current Chrome reports them as
+ * "Unrecognized feature" console warnings, so they would add noise and
+ * protect nothing. Every feature below is recognized (verified in headless Chrome).
+ */
+export const PERMISSIONS_POLICY = [
+  'camera=()',
+  'microphone=()',
+  'geolocation=()',
+  'payment=()',
+  'usb=()',
+  'serial=()',
+  'hid=()',
+  'bluetooth=()',
+  'midi=()',
+  'display-capture=()',
+].join(', ');
+
 /** Build-time API origin when `VITE_API_ORIGIN` is unset. */
 export const DEFAULT_API_ORIGIN = 'http://localhost:4000';
 
@@ -71,8 +93,10 @@ export function buildCsp({ apiOrigin, dev = false }: CspOptions): string {
     'manifest-src': ["'self'"],
     'worker-src': ["'self'"],
     'object-src': ["'none'"],
-    'base-uri': ["'self'"],
-    'form-action': ["'self'"],
+    // No <base> and no real form submissions (the Connect form is handled in
+    // JS with preventDefault), so neither needs any source at all.
+    'base-uri': ["'none'"],
+    'form-action': ["'none'"],
     'frame-ancestors': ["'none'"],
   };
   return Object.entries(directives)
@@ -88,7 +112,7 @@ export function securityHeaders(opts: CspOptions): Record<string, string> {
     'Referrer-Policy': 'no-referrer',
     'X-Frame-Options': 'DENY',
     'Cross-Origin-Opener-Policy': 'same-origin',
-    'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=()',
+    'Permissions-Policy': PERMISSIONS_POLICY,
   };
 }
 
@@ -104,7 +128,9 @@ export function productionHostHeaders(apiOrigin: string = DEFAULT_API_ORIGIN): R
  * `web/test/headers.test.ts` fails if the committed file is stale.
  *
  * No `upgrade-insecure-requests`: it would rewrite a user's
- * `http://localhost` API calls to https and break local use.
+ * `http://localhost` API calls to https and break local use, and it adds no
+ * protection here: every same-origin resource is already HTTPS, and
+ * connect-src/media-src only allow `https:` plus loopback.
  */
 export function renderNetlifyHeaders(apiOrigin: string = DEFAULT_API_ORIGIN): string {
   const lines = [

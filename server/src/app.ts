@@ -77,7 +77,8 @@ export async function buildApp(opts: BuildAppOptions): Promise<FastifyInstance> 
     maxAge: 600,
   });
 
-  // --- Rate limiting (registered before auth so brute-force attempts are throttled too)
+  // --- Rate limiting: counts every request, including failed auth (see the
+  // preParsing note on the auth hook below; a test guards the ordering).
   await app.register(rateLimit, {
     global: true,
     max: opts.rateLimitMax ?? 300,
@@ -110,7 +111,17 @@ export async function buildApp(opts: BuildAppOptions): Promise<FastifyInstance> 
   await app.register(
     async (api) => {
       const tickets = createStreamTicketSigner(opts.apiToken);
-      api.addHook('onRequest', createAuthHook(opts.apiToken, tickets));
+      // Auth runs at `preParsing`, NOT `onRequest`. @fastify/rate-limit attaches
+      // its limiter as a ROUTE-level onRequest hook, and plugin-level onRequest
+      // hooks run before route-level ones, so an onRequest auth hook would
+      // reject bad tokens before the limiter ever counted them (brute force
+      // unthrottled). preParsing runs after every onRequest hook, but still
+      // before body parsing and schema validation.
+      const requireAuth = createAuthHook(opts.apiToken, tickets);
+      api.addHook('preParsing', async (request, reply, payload) => {
+        await requireAuth(request, reply);
+        return reply.sent ? reply : payload;
+      });
       await api.register(trackRoutes, { repo: opts.repo, jail: opts.jail, tickets });
     },
     { prefix: '/api' },

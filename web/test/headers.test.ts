@@ -36,9 +36,16 @@ describe('web/public/_headers', () => {
     expect(headers['X-Content-Type-Options']).toBe('nosniff');
     expect(headers['X-Frame-Options']).toBe('DENY');
     expect(headers['Referrer-Policy']).toBe('no-referrer');
-    expect(headers['Permissions-Policy']).toMatch(/camera=\(\)/);
+    expect(headers['Cross-Origin-Opener-Policy']).toBe('same-origin');
+    for (const f of ['camera', 'microphone', 'geolocation', 'payment', 'usb', 'serial', 'hid', 'bluetooth', 'midi', 'display-capture']) {
+      expect(headers['Permissions-Policy']).toContain(`${f}=()`);
+    }
+    // Retired APIs: Chrome logs "Unrecognized feature" for these.
+    expect(headers['Permissions-Policy']).not.toMatch(/interest-cohort|browsing-topics/);
+    // Never restrict what the player needs.
+    expect(headers['Permissions-Policy']).not.toMatch(/autoplay|encrypted-media|fullscreen/);
     expect(headers['Strict-Transport-Security']).toBe(HSTS);
-    expect(HSTS).toMatch(/max-age=31536000/);
+    expect(HSTS).toBe('max-age=31536000; includeSubDomains');
   });
 
   it("keeps the strict production CSP: script-src 'self', no unsafe-*", () => {
@@ -46,6 +53,9 @@ describe('web/public/_headers', () => {
     expect(csp).toMatch(/(^|; )script-src 'self'(;|$)/);
     expect(csp).toMatch(/(^|; )style-src 'self'(;|$)/);
     expect(csp).toMatch(/(^|; )frame-ancestors 'none'(;|$)/);
+    expect(csp).toMatch(/(^|; )object-src 'none'(;|$)/);
+    expect(csp).toMatch(/(^|; )base-uri 'none'(;|$)/);
+    expect(csp).toMatch(/(^|; )form-action 'none'(;|$)/);
     expect(csp).not.toMatch(/unsafe-(inline|eval)|ws:|wss:/);
     // Would break http://localhost API use from an https-hosted PWA.
     expect(csp).not.toContain('upgrade-insecure-requests');

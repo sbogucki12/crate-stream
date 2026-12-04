@@ -2,7 +2,7 @@
 
 A **security-first, self-hosted music streaming server** for your own FLAC and MP3 library, paired with a **Pixel-first Progressive Web App**. Built for DJs and collectors who want their crate — with Mixed In Key Camelot keys and energy levels — available on their phone, without handing the library to a third-party service.
 
-> **Status:** Milestones 1 and 2 complete: read-only indexer, secure byte-range streaming, signed stream tickets, the Pixel-first DJ crate PWA (harmonic Camelot filter, Media Session lock-screen controls, and a no-server demo crate), and private remote access over Tailscale Serve, verified with real tracks and seeking on a Pixel 10 Pro. Next: Milestone 3, shuffle & repeat, offline pinning and final hardening. Try the demo at [crate-stream-app.netlify.app](https://crate-stream-app.netlify.app). See [`manifest.md`](./manifest.md) for live status.
+> **Status: IOC (Initial Operating Capability) complete.** Read-only indexer, secure byte-range streaming, signed stream tickets, the Pixel-first DJ crate PWA (harmonic Camelot filter, filter-aware Shuffle & Repeat, Media Session lock-screen controls, and a no-server demo crate), and private remote access over Tailscale Serve, verified with real tracks and seeking on a Pixel 10 Pro. A full security audit and hardening pass preceded the public launch: **413 tests**, 0 `npm audit` vulnerabilities, strict CSP on both sites. Next: offline pinning (M3B). Try the demo at [crate-stream-app.netlify.app](https://crate-stream-app.netlify.app). See [`manifest.md`](./manifest.md) for live status, and [`SECURITY.md`](./SECURITY.md) to report a vulnerability.
 
 ---
 
@@ -34,11 +34,12 @@ Streaming services don't have my library and don't know my keys. Syncing gigabyt
 | Unauthorized streaming / library enumeration | `Authorization: Bearer <API_TOKEN>` on all `/api/*` except `/api/health`; constant-time comparison (`crypto.timingSafeEqual` over SHA-256 digests). |
 | Host layout disclosure | Tracks are addressed by opaque UUIDs. The DB stores only library-relative paths and the API never returns any path. Errors are generic. |
 | Cross-origin abuse | CORS locked to exactly one `ALLOWED_ORIGIN`; Helmet security headers; strict CSP on both API and PWA. |
-| Brute force / scraping | Per-IP rate limiting (applied *before* auth). |
+| Brute force / scraping | Per-IP rate limiting that counts failed auth too (bad tokens and forged tickets get `429`, regression-tested), with headroom for rapid seeking and Shuffle skipping. |
+| Info leakage | Generic error envelopes (no stacks, paths or SQL); no `X-Powered-By`/`Server` header; tokens and ticket signatures redacted from every log line. |
 | Secret leakage | All config via gitignored `.env`; token redacted from logs; weak/placeholder tokens refused at boot; `npm run check:secrets` tripwire. |
 | Library tampering | The server is **read-only** with respect to audio. It never writes, renames, or retags files. |
 
-Full threat model: [`ARCHITECTURE.md`](./ARCHITECTURE.md).
+Full threat model: [`ARCHITECTURE.md`](./ARCHITECTURE.md). Deployment posture, accepted residual risks and **vulnerability reporting**: [`SECURITY.md`](./SECURITY.md).
 
 ## Repository layout
 
@@ -154,11 +155,11 @@ This project is built iteratively with two AI assistants and a human in the loop
 
 1. **Plan (Gemini):** milestone scope, security requirements, and acceptance criteria are drafted as a structured prompt.
 2. **Build (Claude Code):** implements the milestone in the repo, writes tests, runs `npm test`, `npm audit`, and the secrets check, then updates `manifest.md`.
-3. **Verify (human):** Steve reviews the diff, runs the tests and the app locally, and answers the *Blog Reflection Prompts* in `manifest.md` in his own words.
+3. **Verify (human):** BOGOODSKI reviews the diff, runs the tests and the app locally, and answers the *Blog Reflection Prompts* in `manifest.md` in his own words.
 4. **Commit:** only after human verification. Nothing is committed or pushed by the assistants without explicit approval.
 
 `manifest.md` is the hand-off document between sessions: any assistant (or human) picking the project up should read it first.
 
 ## License
 
-[MIT](./LICENSE) © 2026 Steve Bogucki
+[MIT](./LICENSE) © 2026 BOGOODSKI

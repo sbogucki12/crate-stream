@@ -39,6 +39,10 @@ describe('isPathInside (lexical containment)', () => {
     expect(isPathInside('C:\\Music', 'C:\\Music\\..\\Windows\\win.ini', w)).toBe(false);
     expect(isPathInside('C:\\Music', 'D:\\Music\\t.flac', w)).toBe(false);
     expect(isPathInside('C:\\Music', 'C:\\Music-evil\\t.flac', w)).toBe(false);
+    // Prefix collision with no separator character: C:\Music2 is a sibling.
+    expect(isPathInside('C:\\Music', 'C:\\Music2\\t.flac', w)).toBe(false);
+    expect(isPathInside('C:\\Music', 'c:\\MUSIC2', w)).toBe(false);
+    expect(isPathInside('/music', '/music2/t.flac', path.posix)).toBe(false);
     expect(isPathInside('C:\\Music', '\\\\server\\share\\t.flac', w)).toBe(false);
   });
 });
@@ -123,6 +127,16 @@ describe('PathJail (real filesystem)', () => {
   it('blocks the sibling-prefix trick', () => {
     expectJailError(() => jail.resolve('../music-evil/x.flac'), 'INVALID_PATH');
     expectJailError(() => jail.assertInside(path.join(base, 'music-evil', 'x.flac')), 'OUTSIDE_ROOT');
+    // "music2" shares the root's full name as a prefix (no "-" separator).
+    writeFile(path.join(base, 'music2'), 'y.flac', 'evil');
+    expectJailError(() => jail.assertInside(path.join(base, 'music2', 'y.flac')), 'OUTSIDE_ROOT');
+  });
+
+  it('never percent-decodes: encoded traversal is a literal (missing) file name, not a parent hop', () => {
+    for (const encoded of ['..%2Foutside%2Fsecret.txt', '%2e%2e%2foutside%2fsecret.txt', '..%5Coutside%5Csecret.txt', '%252e%252e%252f']) {
+      // Lexically fine (no real ".." segment), resolves INSIDE the root, and doesn't exist.
+      expectJailError(() => jail.resolve(encoded), 'NOT_FOUND');
+    }
   });
 
   it('blocks absolute paths, including the real absolute path of an outside file', () => {

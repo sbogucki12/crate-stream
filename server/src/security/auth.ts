@@ -53,7 +53,7 @@ function singleQueryValue(query: unknown, key: string): string | null {
 }
 
 /**
- * Builds a Fastify `onRequest` hook that rejects requests lacking a valid
+ * Builds a Fastify hook that rejects requests lacking a valid
  * credential. The expected token is pre-hashed once so the raw secret isn't
  * kept around in more places than necessary.
  *

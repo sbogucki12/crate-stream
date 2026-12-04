@@ -1,8 +1,8 @@
 /**
  * explainer_site/_headers (crate-stream.netlify.app). It replaced the root
  * netlify.toml, which Netlify also applied to the PWA site in this monorepo.
- * Expected values are pinned to exactly what netlify.toml served, so the
- * migration can't silently weaken the policy.
+ * Expected values are pinned exactly, so no edit can silently weaken the
+ * policy. (IOC tightened Permissions-Policy beyond the netlify.toml original.)
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -20,7 +20,7 @@ const EXPECTED_SECURITY = {
   'X-Content-Type-Options': 'nosniff',
   'X-Frame-Options': 'DENY',
   'Referrer-Policy': 'no-referrer',
-  'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=()',
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), hid=(), bluetooth=(), midi=(), display-capture=()',
   'Cross-Origin-Opener-Policy': 'same-origin',
   'Cross-Origin-Resource-Policy': 'same-origin',
   'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
@@ -28,7 +28,7 @@ const EXPECTED_SECURITY = {
 const ASSET_CACHE = { 'Cache-Control': 'public, max-age=3600, must-revalidate' };
 
 describe('explainer_site/_headers', () => {
-  it('serves the exact security headers netlify.toml used to, on every path', () => {
+  it('serves exactly the pinned security headers on every path', () => {
     expect(rules.get('/*')).toEqual(EXPECTED_SECURITY);
   });
 

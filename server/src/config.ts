@@ -81,8 +81,14 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     throw new ConfigError('ALLOWED_ORIGIN must be a valid origin such as http://localhost:5173.');
   }
   // An origin is scheme://host[:port] only. Rejecting paths/wildcards prevents
-  // accidentally widening CORS to "*" or to a whole domain.
-  if (parsedOrigin.origin !== allowedOrigin.replace(/\/$/, '')) {
+  // accidentally widening CORS to "*" or to a whole domain. WHATWG URL accepts
+  // `*` inside a hostname (`https://*.ts.net` parses), so reject it explicitly:
+  // CORS matching is exact, so a "wildcard" would silently match nothing.
+  if (
+    (parsedOrigin.protocol !== 'https:' && parsedOrigin.protocol !== 'http:') ||
+    allowedOrigin.includes('*') ||
+    parsedOrigin.origin !== allowedOrigin.replace(/\/$/, '')
+  ) {
     throw new ConfigError('ALLOWED_ORIGIN must be a bare origin (scheme://host[:port]) with no path or wildcard.');
   }
 
