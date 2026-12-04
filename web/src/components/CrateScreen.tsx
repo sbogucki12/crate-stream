@@ -60,6 +60,10 @@ export function CrateScreen({ session, onExit }: Props) {
   const all = load.kind === 'ready' ? load.tracks : [];
   const visible = useMemo(() => filterTracks(all, deferred), [all, deferred]);
   const onPick = useCallback((t: Track) => player.playTrack(t, visible), [player.playTrack, visible]);
+  // Filters changed mid-playback: Next/Previous/Shuffle only ever draw from
+  // what's on screen now. The playing track carries on uninterrupted.
+  const { syncQueue } = player;
+  useEffect(() => syncQueue(visible), [syncQueue, visible]);
 
   const host = session.kind === 'live' ? new URL(session.conn.serverUrl).host : null;
 

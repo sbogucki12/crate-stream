@@ -7,6 +7,8 @@
  * so the strict CSP (`script-src 'self'`, no inline) is what keeps the token
  * safe. "Disconnect" removes it.
  */
+import { REPEAT_MODES, type RepeatMode } from './queue';
+
 const SERVER_KEY = 'crate-stream.serverUrl';
 const TOKEN_KEY = 'crate-stream.apiToken';
 
@@ -46,5 +48,37 @@ export function clearConnection({ forgetServer = false } = {}): void {
     if (forgetServer) localStorage.removeItem(SERVER_KEY);
   } catch {
     /* nothing stored */
+  }
+}
+
+/*
+ * Playback preferences (M3A). Not sensitive, so they survive Disconnect.
+ * Anything stored is untrusted on load: unknown values fall back to defaults.
+ */
+const SHUFFLE_KEY = 'crate-stream.shuffle';
+const REPEAT_KEY = 'crate-stream.repeat';
+
+export interface PlaybackPrefs {
+  shuffle: boolean;
+  repeat: RepeatMode;
+}
+
+export const DEFAULT_PLAYBACK_PREFS: PlaybackPrefs = { shuffle: false, repeat: 'off' };
+
+export function loadPlaybackPrefs(): PlaybackPrefs {
+  const shuffle = safeGet(SHUFFLE_KEY);
+  const repeat = safeGet(REPEAT_KEY);
+  return {
+    shuffle: shuffle === 'true',
+    repeat: REPEAT_MODES.find((m) => m === repeat) ?? DEFAULT_PLAYBACK_PREFS.repeat,
+  };
+}
+
+export function savePlaybackPrefs(p: PlaybackPrefs): void {
+  try {
+    localStorage.setItem(SHUFFLE_KEY, p.shuffle ? 'true' : 'false');
+    localStorage.setItem(REPEAT_KEY, p.repeat);
+  } catch {
+    /* storage disabled or full: preferences just won't persist */
   }
 }

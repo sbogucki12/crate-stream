@@ -3,14 +3,14 @@
 > Hand-off document between work sessions (human, Gemini, Claude Code). Read this first.
 
 **Last updated:** 2026-12-03
-**Current milestone:** ✅ M0 + M1 complete, human-verified, and public. ✅ **Milestone 2 (M2A + M2B + M2C) COMPLETE** and verified by the owner on a **Pixel 10 Pro**: real-track playback and seeking from the Netlify PWA to the API over Tailscale Serve (2026-12-03).
+**Current milestone:** ✅ M0 + M1 complete, human-verified, and public. ✅ **Milestone 2 (M2A + M2B + M2C) COMPLETE** and verified by the owner on a **Pixel 10 Pro**: real-track playback and seeking from the Netlify PWA to the API over Tailscale Serve (2026-12-03). 🚧 **Milestone 3 in progress:** ✅ **M3A (Shuffle & Repeat)** complete locally (not pushed; awaiting the owner's Pixel test).
 
 **Public surfaces:**
 - **Source:** https://github.com/sbogucki12/crate-stream. Public. Milestone 1 pushed; local `main` was in sync with `origin/main` when checked on 2026-12-01. **Secret Protection and Push Protection are enabled** (confirmed by the owner; these settings are only visible to repo admins, so the assistant couldn't read them).
 - **Explainer site:** https://crate-stream.netlify.app. Live and auto-deployed from `main` (publish dir `explainer_site`, set in the Netlify UI; headers from `explainer_site/_headers`). On 2026-12-01 it returned HTTP 200 with the production headers: CSP `default-src 'none'` (no `'unsafe-inline'`), `X-Frame-Options: DENY`, `nosniff`, `no-referrer`.
 - **PWA site:** https://crate-stream-app.netlify.app. A second, independent Netlify site from this repo: publish `web/dist`, build `npm run build -w shared && npm run build -w web`, headers from `web/public/_headers` (generated from `web/csp.ts`). The root `netlify.toml` was removed because Netlify applied it to this site too (ADR 31). *Not yet re-verified live after the change.*
 - **Branding:** the site uses the public **BOGOODSKI** identity (DJ sets on TikTok, **BOGOODSKIRuns**) and links to https://bogoodski.dev and https://bogoodski.com. The legal name appears only in `LICENSE`.
-**Next milestone:** M3: (a) Shuffle & Repeat track controls in the UI, respecting the active Camelot/Energy filters; (b) offline OPFS / Cache API track pinning on the Pixel; (c) optional MSI background auto-start and final hardening.
+**Next milestone:** M3: ~~(a) Shuffle & Repeat track controls in the UI, respecting the active Camelot/Energy filters~~ ✅ M3A; (b) offline OPFS / Cache API track pinning on the Pixel (**next**); (c) optional MSI background auto-start and final hardening.
 
 **Roadmap** (mirrors the explainer site's tracker; keep both in sync):
 - **M0 & M1:** Read-Only Indexer, Path Jail & Range Streaming. ✅ Complete
@@ -18,7 +18,10 @@
   - **M2A:** Short-lived HMAC signed stream tickets. ✅ Complete
   - **M2B:** Pixel-first DJ crate PWA. ✅ Complete
   - **M2C:** Tailscale Serve + Netlify PWA + real Pixel test. ✅ Complete
-- **M3:** Shuffle & Repeat, Offline Pinning & Hardening. ⏭ Next
+- **M3:** Shuffle & Repeat, Offline Pinning & Hardening. 🚧 In progress
+  - **M3A:** Shuffle & Repeat, filter-aware queue. ✅ Complete (Pixel test pending)
+  - **M3B:** Offline OPFS / Cache API pinning. ⏭ Next
+  - **M3C:** Optional MSI auto-start + final hardening. 🗓 Planned
 
 ### End-of-milestone SOP
 1. Update the **explainer site** tracker classes and telemetry strip (aggregate numbers only) in `explainer_site/index.html`.
@@ -49,7 +52,9 @@
 | **M2B:** PWA CSP allows user-chosen `https:` / loopback API origins; `script-src 'self'` unchanged, zero `unsafe-inline` | ✅ | `web/test/csp.test.ts`; 0 CSP violations in E2E |
 | **M2B:** installable PWA (manifest, 192/512 PNG + maskable + SVG icons, shell-only service worker) | ✅ | Chrome `Page.getInstallabilityErrors` → none; `Page.getAppManifest` → no errors |
 | **M2C:** API over Tailscale Serve (HTTPS, tailnet-only, no router port) + PWA on Netlify; CORP `cross-origin` on the authenticated stream route only (ADR 32) | ✅ | Owner verified real-track playback and seeking on a Pixel 10 Pro (2026-12-03); CORP integration tests in `stream.integration.test.ts` |
-| Tests | ✅ **277 / 277 passing** (11 files: shared 28, server 209, web 40) | `npm test` |
+| **M3A:** pure queue state machine (`web/src/lib/queue.ts`): Fisher–Yates with injected RNG, Shuffle anchoring, filter-aware rebuilds, Repeat `off`/`crate`/`one` | ✅ | `web/test/queue.test.ts` (35 incl. media session); mutation-checked (6 mutants, all caught) |
+| **M3A:** Shuffle / Repeat controls (44 px targets, `aria-pressed`, distinct Repeat One glyph), prefs in `localStorage` with validation, Media Session Next/Previous through the same queue | ✅ | `web/test/playerBar.test.ts`, `playbackPrefs.test.ts`, `mediaSession.test.ts`; headless Chrome E2E (below) |
+| Tests | ✅ **328 / 328 passing** (15 files: shared 28, server 209, web 91) | `npm test` |
 | Real-library read-only smoke test | ✅ | `npm run scan:report` (in-memory index, terminal-only output) |
 | MIT `LICENSE`, README narrative | ✅ | |
 | `npm audit` | ✅ 0 vulnerabilities | |
@@ -100,6 +105,14 @@ Two bugs were found and fixed during this run: (1) Chrome rejects `http://[::1]:
 
 The owner rebuilt and restarted the server, then played and seeked **real tracks** on a Pixel 10 Pro: PWA from `crate-stream-app.netlify.app`, API via Tailscale Serve. The first attempt exposed the cross-site CORP bug (ADR 32; ARCHITECTURE §2.3.1), which the Netlify → `*.ts.net` topology hit and same-site `localhost` testing could not. After the fix, playback and seeking worked. No hostnames, track names or tokens are recorded here by design.
 
+### Milestone 3A verification (headless Chrome, demo crate)
+
+`npm run build`, then `vite preview` (production CSP), driven over the DevTools protocol at 412×915 @2.625x with mobile + touch emulation, then 360 and 320 px wide. **44 / 44 checks passed, three runs in a row:** defaults off/off; Shuffle ON mid-track keeps the same `src` and keeps playing; a shuffled pass of 8 visits all 8 once, then Next is disabled (Repeat off); Repeat crate wraps on natural `ended` to a *different* first track; Repeat One replays from 0:00 on `ended` with the **same source** (no re-mint), and manual Next/Previous still move; a Min Energy change mid-track doesn't interrupt playback and the next 6 Nexts stay inside the filter; a search narrowing to one track makes Next land on it; prefs persist across reload, and malformed stored values (`banana`, `forever`) fall back to off/off; Shuffle/Repeat are 44×44 and Prev/Next ≥ 50×50 at every width with no overlap or horizontal overflow; **0 CSP violations, 0 console errors/warnings, 0 third-party requests**.
+
+One pre-existing bug was found and fixed: Previous read the element's `currentTime` while the next track's source was still resolving, which is the *old* track's time, so a quick Next → Previous could restart instead of going back. `prev()` now uses the last known position while a load is pending (E2E check added).
+
+*Not covered:* lock-screen / Bluetooth Next/Previous on a real device (unit-tested through the same handler table), and Repeat One on a live server across a ticket expiry (it uses the same proactive-refresh check as a seek; see ARCHITECTURE §5.1).
+
 ### Verification notes
 - On Windows without Developer Mode, **file** symlinks can't be created, so `blocks file symlink escapes` returns early (vacuous pass) there. **Directory junctions** work without admin, so directory-link escape tests *did* run. On Linux/macOS every link test runs.
 - Smoke test of the real entry point (`src/index.ts`): a weak token is refused at boot, `/api/health` returns 200, `/api/tracks` without a token returns 401 and with a token returns 200, and the token was not found in the server log.
@@ -139,12 +152,15 @@ The owner rebuilt and restarted the server, then played and seeked **real tracks
 30. **`web/public/_headers` is generated from `web/csp.ts`** (`npm run headers -w web`), for deploying `web/` as a second, independent Netlify site. It contains the `vite preview` headers plus HSTS (HTTPS hosts only). `web/test/headers.test.ts` fails on any drift, including a hand-edit (mutation-checked). There is no `upgrade-insecure-requests`, because it would break `http://localhost` API use. `check:secrets` now scans `_headers` and requires it.
 31. **Two Netlify sites, per-site `_headers`, no root `netlify.toml`.** Netlify applies a root `netlify.toml` to *every* site built from the repo, so it overrode the PWA site (`crate-stream-app`) with the explainer's publish dir and `default-src 'none'` CSP. Each site's headers now live in the folder it publishes: `explainer_site/_headers` (moved verbatim, including the `/styles.css` and `/app.js` cache rules) and `web/public/_headers`. Publish dir and build command are set per site in the Netlify UI. A test fails if a root `netlify.toml` reappears.
 32. **CORP: `same-origin` everywhere, `cross-origin` on the stream route only** (found on a real Pixel: Netlify PWA → Tailscale Serve API). Helmet was set to `same-site`, which Chrome enforces on the `no-cors` `<audio>` load across `*.netlify.app` → `*.ts.net`, aborting playback after the first `206` with `MEDIA_ERR_SRC_NOT_SUPPORTED`. The Helmet default was tightened to `same-origin`; the stream handler sets `cross-origin` after auth (bearer or single-track ticket), so failed auth keeps `same-origin`. Integration tests cover JSON routes, bearer full/ranged, ticket GET/HEAD and `401`; all four fail with the fix reverted.
+33. **Queue = pure state machine (M3A).** `web/src/lib/queue.ts` has no React or DOM; `usePlayer` only carries out its `play` / `restart` / `stop` actions. Randomness is injected (`Rng`), so shuffle tests are deterministic. *Rejected:* keeping navigation inside the hook (untestable without a DOM harness, which would mean a new dev dependency).
+34. **Shuffle / Repeat semantics.** Shuffle ON anchors the current track at index 0. A filter change rebuilds the queue around the playing track without interrupting it; if the playing track was filtered out it finishes, and Next goes to the next surviving track. Repeat crate + Shuffle reshuffles each pass and never opens with the track that just ended. Repeat One traps only the natural `ended`; manual and lock-screen Next/Previous always navigate (and wrap at the ends). Previous restarts after 3 s and, at the start of a pass, restarts instead of wrapping (a reshuffle drops the previous pass's history).
+35. **Shuffle / Repeat persist in `localStorage`** (`crate-stream.shuffle`, `crate-stream.repeat`), validated against exact values on load. They aren't sensitive, so Disconnect keeps them.
 
 ## Next steps (Milestone 3: Shuffle & Repeat, Offline Pinning & Hardening)
 
 Milestone 2 is done: ~~playback auth~~ ✅ M2A (ADR 18); ~~PWA UI, token onboarding, library browser, Media Session~~ ✅ M2B (ADRs 21–29); ~~Tailscale Serve + Netlify PWA + real Pixel test~~ ✅ M2C (ADRs 31–32).
 
-1. **M3a: Shuffle & Repeat.** Add shuffle and repeat (off / all / one) controls to the player. Shuffle must draw only from the **currently filtered** list (search, Camelot key / Harmonic Match, min energy, format), and keep working with the existing ticket refresh and Media Session next/previous handlers. Unit-test the queue logic (e.g. no immediate repeats, repeat-one with prev/next, filter changes mid-queue).
+1. ~~**M3a: Shuffle & Repeat.**~~ ✅ Done (ADRs 33–35). **Owner to verify on the Pixel 10 Pro:** lock-screen / Bluetooth Next and Previous with Shuffle on, and Repeat One on a real track left looping past its ticket lifetime (≥ 10 min, or ~2× the track's duration).
 2. **M3b: Offline pinning on the Pixel.** Pin selected tracks for offline listening using OPFS or the Cache API, fetched with the bearer token (still valid on the stream route for exactly this, ADR 18). Decide storage format, quota handling and eviction; make sure pinned audio never enters the shell-only service worker cache (ADR 28) and that Disconnect / Clear removes pinned data.
 3. **M3c (optional): MSI background auto-start and final hardening.** Run the server always-on (Windows service or scheduled task, `HOST=127.0.0.1`, behind Tailscale Serve). Hardening candidates: fd-based realpath re-verification (closes the TOCTOU in ARCHITECTURE §2.1), CI (GitHub Actions: `npm ci`, `npm test`, `npm run typecheck`, `npm audit`, `check:secrets`), and a file watcher for incremental rescans.
 4. Still worth checking on the Pixel: Android "Install app", lock-screen and Bluetooth controls, a long mix past its first ticket, airplane-mode toggle mid-track, and screen-off playback.
