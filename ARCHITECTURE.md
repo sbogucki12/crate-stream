@@ -64,9 +64,20 @@
 
 - CORS uses an origin **function** that exactly matches `ALLOWED_ORIGIN`. Other origins get no `Access-Control-Allow-*` headers. Only `GET`/`HEAD`/`POST` (`POST` exists solely for bodiless ticket minting), only the `Authorization`/`Range`/`If-Range` request headers, and no credentials mode (we use bearer tokens, not cookies, so CSRF via ambient cookies doesn't apply).
 - `ALLOWED_ORIGIN` must be a bare origin. Paths and wildcards are rejected at boot.
-- The API sends Helmet headers plus `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'`, since it never serves HTML. `Cross-Origin-Resource-Policy` is `same-origin` on every route **except** the authenticated audio stream (`GET`/`HEAD /api/tracks/:id/stream`), which sends `cross-origin`. `<audio src>` is a `no-cors` load, and the PWA (`*.netlify.app`) and API (`*.ts.net`) are on different sites, so any stricter CORP makes Chrome abort the stream after the first `206` (`MEDIA_ERR_SRC_NOT_SUPPORTED`). Relaxing it there is safe because a response only exists after the bearer or single-track ticket check passes. A `401` keeps `same-origin`. JSON routes are unaffected by CORP for the PWA's own `fetch()` calls, which are CORS-mode.
+- The API sends Helmet headers plus `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'`, since it never serves HTML. `Cross-Origin-Resource-Policy` is `same-origin` on every route **except** the authenticated audio stream (`GET`/`HEAD /api/tracks/:id/stream`), which sends `cross-origin`. `<audio src>` is a `no-cors` load, and the PWA (`*.netlify.app`) and API (`*.ts.net`) are on different sites, so any stricter CORP makes Chrome abort the stream after the first `206` (`MEDIA_ERR_SRC_NOT_SUPPORTED`). Relaxing it there is safe because a response only exists after the bearer or single-track ticket check passes. A `401` keeps `same-origin`. JSON routes are unaffected by CORP for the PWA's own `fetch()` calls, which are CORS-mode. See §2.3.1 for why this only showed up on a real device.
 - The PWA CSP (`web/csp.ts`) is `script-src 'self'` with **no inline scripts or styles** in production. Because the user picks the server at runtime (M2B), `connect-src`/`media-src` allow `'self'`, the build-time API origin, **any `https:` origin**, and **plain-HTTP loopback** (`http://localhost:*`, `http://127.0.0.1:*`), plus `blob:` media for the demo crate. Plain-HTTP LAN hosts are deliberately excluded (the token would cross the network in cleartext), and the Connect screen enforces the same rule. IPv6 `[::1]` is left out because CSP host-sources can't express IPv6 literals. Widening *where data may be fetched from* doesn't weaken the XSS defence, which rests on `script-src 'self'`. Tag text (title/artist) is attacker-controllable input: React escapes it, and CSP is the backstop. The dev server relaxes `script-src 'unsafe-inline'` and `ws:` for HMR only.
 - Only `VITE_`-prefixed variables reach the browser bundle. `vite.config.ts` loads the root `.env` with that prefix filter, so `API_TOKEN` can't be inlined by accident.
+
+#### 2.3.1 Lesson from the real-device test: same-site vs. cross-site (M2C)
+
+Every local test passed with CORP set to `same-site`, yet on the Pixel the first `206` arrived and playback then died with `MEDIA_ERR_SRC_NOT_SUPPORTED`. The difference is the browser's notion of a **site** (scheme + registrable domain), which is coarser than an origin:
+
+| Setup | PWA origin | API origin | Same site? | `same-site` CORP on `<audio>` |
+| --- | --- | --- | --- | --- |
+| Local dev / E2E | `http://localhost:5173` | `http://localhost:4000` | **Yes.** Ports don't count toward a site. | Allowed |
+| Production | `https://crate-stream-app.netlify.app` | `https://<host>.<tailnet>.ts.net` | **No.** Different registrable domains (`netlify.app` and `ts.net` are both on the Public Suffix List, so each subdomain is its own site). | Blocked |
+
+`<audio src>` is a `no-cors` request, so Chrome enforces CORP on the response. Same-site local testing couldn't reproduce it. Only the real cross-site topology could. The fix sends `Cross-Origin-Resource-Policy: cross-origin` on `GET`/`HEAD /api/tracks/:id/stream`, and only after auth passes (bearer or a ticket bound to that track). Every other route, and a `401` from the stream route, keeps `same-origin`. Integration tests pin all of these cases (manifest ADR 32). The takeaway for future work: any check that depends on the site boundary (CORP, `SameSite` cookies, COEP, storage partitioning) needs a test across two registrable domains, not just two ports.
 
 ### 2.4 Secret and host-detail hygiene
 
@@ -131,7 +142,10 @@ Implemented in `server/src/security/streamTicket.ts`, `security/auth.ts`, and `r
 | Demo crate | Eight synthetic tracks (`lib/demo.ts`). Audio is a chord-and-kick loop rendered on-device with `OfflineAudioContext` in each track's key and BPM, then served as a WAV `blob:` URL. No network and no media in the repo. |
 | PWA | `manifest.webmanifest` with 192/512 PNG icons, a maskable icon, and an SVG. The PNGs are generated by `web/scripts/generate-icons.mjs` with zero dependencies. `public/sw.js` caches **only** same-origin shell files (network-first navigation, cache-first hashed `/assets/`) and never intercepts API or audio requests. It registers in production builds in a secure context only. |
 
-## 6. Known design questions (carried into M2C+)
-- **HTTPS off `localhost`.** Installability and service workers need a secure context, so the phone must reach both the PWA and the API over HTTPS. M2C plans Tailscale Serve for both.
+## 6. Known design questions (carried into M3)
+
+Milestone 2 is complete and verified on a Pixel 10 Pro: the Netlify-hosted PWA streams and seeks real tracks from the API over Tailscale Serve (HTTPS, tailnet-only, no router port).
+
+- **HTTPS off `localhost`.** Resolved in M2C: Tailscale Serve terminates HTTPS for the API, and the PWA is served over HTTPS from Netlify, so both are secure contexts.
 - **Single `ALLOWED_ORIGIN`.** The API's CORS allows exactly one PWA origin. Wherever the PWA is hosted (Tailscale Serve, or the public Netlify demo), the API's `ALLOWED_ORIGIN` must match it.
 - **Token in `localStorage`.** It is readable by any script on the origin, so the strict `script-src 'self'` CSP carries the weight. A future option is exchanging the long-lived token for a short-lived session token.

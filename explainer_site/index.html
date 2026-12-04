@@ -49,6 +49,7 @@
         <div class="cta-row">
           <a class="btn btn-primary" href="https://github.com/sbogucki12/crate-stream" target="_blank" rel="noopener noreferrer">View the source</a>
           <a class="btn btn-ghost" href="#security">How it stays private →</a>
+          <a class="btn btn-ghost" href="https://crate-stream-app.netlify.app" target="_blank" rel="noopener noreferrer">Try Demo Crate →</a>
         </div>
       </div>
       <figure class="hero-wheel">
@@ -92,12 +93,12 @@
     <!-- ===================== MILESTONE 1 TELEMETRY ===================== -->
     <!-- Aggregate figures only. Never put paths, track titles or IPs on this site. -->
     <section class="telemetry" aria-labelledby="telemetry-title">
-      <h2 id="telemetry-title" class="label">Milestone 1 · Telemetry from the real crate</h2>
+      <h2 id="telemetry-title" class="label">Milestones 1–2 · Telemetry from the real crate</h2>
       <ul class="meters">
         <li class="meter"><span class="meter-value" data-count="4159" data-format="comma">4,159</span><span class="meter-label">Tracks indexed</span></li>
         <li class="meter"><span class="meter-value" data-count="99" data-suffix="%">99%</span><span class="meter-label">Camelot keys</span></li>
         <li class="meter"><span class="meter-value" data-count="98" data-suffix="%">98%</span><span class="meter-label">Energy ratings</span></li>
-        <li class="meter"><span class="meter-value" data-count="123">123</span><span class="meter-label">Passing tests</span></li>
+        <li class="meter"><span class="meter-value" data-count="277">277</span><span class="meter-label">Passing tests</span></li>
         <li class="meter meter-amber"><span class="meter-value">0</span><span class="meter-label">Cloud fees</span></li>
       </ul>
       <p class="fineprint">Read-only scan with zero tag-parse errors and zero files modified. The index lived in memory only.</p>
@@ -136,21 +137,21 @@
           </div>
           <span class="track-status">Complete</span>
         </li>
-        <li class="track is-next">
+        <li class="track is-complete">
           <span class="track-no">A2</span>
           <div class="track-body">
             <h3>M2 · Signed Stream URLs, Pixel PWA &amp; Zero-Trust Tunnel</h3>
-            <p>Short-lived HMAC-signed stream links so <code>&lt;audio&gt;</code> can seek natively (done), the installable Pixel-first player with harmonic Camelot matching and lock-screen controls (done), and private remote access without opening a port (next).</p>
+            <p>Short-lived HMAC-signed stream links so <code>&lt;audio&gt;</code> can seek natively, the installable Pixel-first player with harmonic Camelot matching and lock-screen controls, and private remote access over Tailscale without opening a port. Verified with real tracks and seeking on a Pixel&nbsp;10&nbsp;Pro.</p>
           </div>
-          <span class="track-status">In progress</span>
+          <span class="track-status">Complete</span>
         </li>
-        <li class="track is-planned">
+        <li class="track is-next">
           <span class="track-no">B1</span>
           <div class="track-body">
-            <h3>M3 · Offline Pinning &amp; Production Hardening</h3>
-            <p>Pin sets for offline listening, CI with audit and secret scanning, and the remaining hardening items from the threat model.</p>
+            <h3>M3 · Shuffle &amp; Repeat, Offline Pinning &amp; Hardening</h3>
+            <p>Shuffle and repeat that respect the active Camelot and Energy filters, pinning tracks for offline listening on the Pixel, and an optional always-on host with the final hardening items from the threat model.</p>
           </div>
-          <span class="track-status">Planned</span>
+          <span class="track-status">Next</span>
         </li>
       </ol>
     </section>

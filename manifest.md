@@ -2,23 +2,23 @@
 
 > Hand-off document between work sessions (human, Gemini, Claude Code). Read this first.
 
-**Last updated:** 2026-12-02
-**Current milestone:** ✅ M0 + M1 complete, human-verified, and public. ✅ M2A (signed stream tickets) complete. ✅ **M2B (Pixel-first DJ crate PWA) complete** locally (committed, not pushed; M2A is also still unpushed).
+**Last updated:** 2026-12-03
+**Current milestone:** ✅ M0 + M1 complete, human-verified, and public. ✅ **Milestone 2 (M2A + M2B + M2C) COMPLETE** and verified by the owner on a **Pixel 10 Pro**: real-track playback and seeking from the Netlify PWA to the API over Tailscale Serve (2026-12-03).
 
 **Public surfaces:**
 - **Source:** https://github.com/sbogucki12/crate-stream. Public. Milestone 1 pushed; local `main` was in sync with `origin/main` when checked on 2026-12-01. **Secret Protection and Push Protection are enabled** (confirmed by the owner; these settings are only visible to repo admins, so the assistant couldn't read them).
 - **Explainer site:** https://crate-stream.netlify.app. Live and auto-deployed from `main` (publish dir `explainer_site`, set in the Netlify UI; headers from `explainer_site/_headers`). On 2026-12-01 it returned HTTP 200 with the production headers: CSP `default-src 'none'` (no `'unsafe-inline'`), `X-Frame-Options: DENY`, `nosniff`, `no-referrer`.
 - **PWA site:** https://crate-stream-app.netlify.app. A second, independent Netlify site from this repo: publish `web/dist`, build `npm run build -w shared && npm run build -w web`, headers from `web/public/_headers` (generated from `web/csp.ts`). The root `netlify.toml` was removed because Netlify applied it to this site too (ADR 31). *Not yet re-verified live after the change.*
 - **Branding:** the site uses the public **BOGOODSKI** identity (DJ sets on TikTok, **BOGOODSKIRuns**) and links to https://bogoodski.dev and https://bogoodski.com. The legal name appears only in `LICENSE`.
-**Next milestone:** M2C: always-on MSI host + Tailscale Serve (HTTPS for both PWA and API) + a real Pixel test (install, lock-screen controls, long-mix ticket refresh over the tunnel).
+**Next milestone:** M3: (a) Shuffle & Repeat track controls in the UI, respecting the active Camelot/Energy filters; (b) offline OPFS / Cache API track pinning on the Pixel; (c) optional MSI background auto-start and final hardening.
 
 **Roadmap** (mirrors the explainer site's tracker; keep both in sync):
 - **M0 & M1:** Read-Only Indexer, Path Jail & Range Streaming. ✅ Complete
-- **M2:** Signed Stream URLs, Pixel PWA & Zero-Trust Tunnel. 🚧 In progress
+- **M2:** Signed Stream URLs, Pixel PWA & Zero-Trust Tunnel. ✅ Complete (verified on Pixel 10 Pro)
   - **M2A:** Short-lived HMAC signed stream tickets. ✅ Complete
   - **M2B:** Pixel-first DJ crate PWA. ✅ Complete
-  - **M2C:** MSI always-on + Tailscale Serve + real Pixel test. ⏭ Next
-- **M3:** Offline Pinning & Production Hardening. 🗓 Planned
+  - **M2C:** Tailscale Serve + Netlify PWA + real Pixel test. ✅ Complete
+- **M3:** Shuffle & Repeat, Offline Pinning & Hardening. ⏭ Next
 
 ### End-of-milestone SOP
 1. Update the **explainer site** tracker classes and telemetry strip (aggregate numbers only) in `explainer_site/index.html`.
@@ -48,7 +48,8 @@
 | **M2B:** PWA: Connect screen (URL + token in `localStorage` only, Disconnect / Clear), Try Demo Crate (8 synthetic tracks, Web Audio tones), crate browser (instant search, Camelot key + Harmonic Match, min energy, FLAC/MP3), sticky player (scrub, prev/next, **Remain** countdown), ticket auto-refresh, Media Session | ✅ | headless Chrome E2E (below); `web/test/*` |
 | **M2B:** PWA CSP allows user-chosen `https:` / loopback API origins; `script-src 'self'` unchanged, zero `unsafe-inline` | ✅ | `web/test/csp.test.ts`; 0 CSP violations in E2E |
 | **M2B:** installable PWA (manifest, 192/512 PNG + maskable + SVG icons, shell-only service worker) | ✅ | Chrome `Page.getInstallabilityErrors` → none; `Page.getAppManifest` → no errors |
-| Tests | ✅ **261 / 261 passing** (9 files: shared 28, server 205, web 28) | `npm test` |
+| **M2C:** API over Tailscale Serve (HTTPS, tailnet-only, no router port) + PWA on Netlify; CORP `cross-origin` on the authenticated stream route only (ADR 32) | ✅ | Owner verified real-track playback and seeking on a Pixel 10 Pro (2026-12-03); CORP integration tests in `stream.integration.test.ts` |
+| Tests | ✅ **277 / 277 passing** (11 files: shared 28, server 209, web 40) | `npm test` |
 | Real-library read-only smoke test | ✅ | `npm run scan:report` (in-memory index, terminal-only output) |
 | MIT `LICENSE`, README narrative | ✅ | |
 | `npm audit` | ✅ 0 vulnerabilities | |
@@ -93,7 +94,11 @@ The smoke test surfaced two real-world key formats beyond MIK comments, both now
 
 Two bugs were found and fixed during this run: (1) Chrome rejects `http://[::1]:*` as a CSP host-source and logs a console error, so IPv6 loopback was dropped from the CSP and the Connect validator, and a unit test now guards against it; (2) at 412 px the BOGOODSKI tag overlapped the server chip in the top bar, so the brand now stacks and a collision check was added.
 
-*Not covered by this run (M2C):* a real Pixel device, real lock-screen and Bluetooth hardware, the Android "Install app" prompt itself, and HTTPS via Tailscale Serve.
+*Not covered by this run:* a real Pixel device and HTTPS via Tailscale Serve. Both were then covered by the M2C real-device test below.
+
+### Milestone 2C verification (real Pixel 10 Pro)
+
+The owner rebuilt and restarted the server, then played and seeked **real tracks** on a Pixel 10 Pro: PWA from `crate-stream-app.netlify.app`, API via Tailscale Serve. The first attempt exposed the cross-site CORP bug (ADR 32; ARCHITECTURE §2.3.1), which the Netlify → `*.ts.net` topology hit and same-site `localhost` testing could not. After the fix, playback and seeking worked. No hostnames, track names or tokens are recorded here by design.
 
 ### Verification notes
 - On Windows without Developer Mode, **file** symlinks can't be created, so `blocks file symlink escapes` returns early (vacuous pass) there. **Directory junctions** work without admin, so directory-link escape tests *did* run. On Linux/macOS every link test runs.
@@ -135,15 +140,15 @@ Two bugs were found and fixed during this run: (1) Chrome rejects `http://[::1]:
 31. **Two Netlify sites, per-site `_headers`, no root `netlify.toml`.** Netlify applies a root `netlify.toml` to *every* site built from the repo, so it overrode the PWA site (`crate-stream-app`) with the explainer's publish dir and `default-src 'none'` CSP. Each site's headers now live in the folder it publishes: `explainer_site/_headers` (moved verbatim, including the `/styles.css` and `/app.js` cache rules) and `web/public/_headers`. Publish dir and build command are set per site in the Netlify UI. A test fails if a root `netlify.toml` reappears.
 32. **CORP: `same-origin` everywhere, `cross-origin` on the stream route only** (found on a real Pixel: Netlify PWA → Tailscale Serve API). Helmet was set to `same-site`, which Chrome enforces on the `no-cors` `<audio>` load across `*.netlify.app` → `*.ts.net`, aborting playback after the first `206` with `MEDIA_ERR_SRC_NOT_SUPPORTED`. The Helmet default was tightened to `same-origin`; the stream handler sets `cross-origin` after auth (bearer or single-track ticket), so failed auth keeps `same-origin`. Integration tests cover JSON routes, bearer full/ranged, ticket GET/HEAD and `401`; all four fail with the fix reverted.
 
-## Next steps (Milestone 2: Signed Stream URLs, Pixel PWA & Zero-Trust Tunnel)
+## Next steps (Milestone 3: Shuffle & Repeat, Offline Pinning & Hardening)
 
-1. ~~Decide playback auth~~ ✅ M2A (ADR 18). ~~PWA UI, token onboarding, library browser, Media Session~~ ✅ M2B (ADRs 21–29).
-2. **M2C (next):** run the server always-on on the MSI host (e.g. a Windows service or scheduled task, `HOST=127.0.0.1`), and expose **both** the PWA (`web/dist` served with the headers from `web/csp.ts`) and the API over HTTPS with **Tailscale Serve** (tailnet-only, no router port). Set `ALLOWED_ORIGIN` to the PWA's `https://…ts.net` origin.
-3. **Real Pixel test (M2C):** Android "Install app", lock-screen and Bluetooth controls, a long mix past its first ticket, airplane-mode toggle mid-track, and screen-off playback.
-4. ~~Decide where the public demo lives~~: separate site `crate-stream-app.netlify.app` (ADR 31). After the next push, check both sites with `curl -I` (explainer: `default-src 'none'`; PWA: `script-src 'self'` + `https:` in `connect-src`) and confirm the PWA serves `index.html`, not the explainer.
-5. Gapless / pre-buffered next track; a queue view.
-6. CI (GitHub Actions: `npm ci`, `npm test`, `npm run typecheck`, `npm audit`, `check:secrets`) on every push and PR. ~~Connect Netlify~~ and ~~enable secret scanning/push protection~~ are done.
-7. Optional hardening: fd-based realpath re-verification (closes the TOCTOU noted in ARCHITECTURE §2.1), and a file watcher for incremental rescans.
+Milestone 2 is done: ~~playback auth~~ ✅ M2A (ADR 18); ~~PWA UI, token onboarding, library browser, Media Session~~ ✅ M2B (ADRs 21–29); ~~Tailscale Serve + Netlify PWA + real Pixel test~~ ✅ M2C (ADRs 31–32).
+
+1. **M3a: Shuffle & Repeat.** Add shuffle and repeat (off / all / one) controls to the player. Shuffle must draw only from the **currently filtered** list (search, Camelot key / Harmonic Match, min energy, format), and keep working with the existing ticket refresh and Media Session next/previous handlers. Unit-test the queue logic (e.g. no immediate repeats, repeat-one with prev/next, filter changes mid-queue).
+2. **M3b: Offline pinning on the Pixel.** Pin selected tracks for offline listening using OPFS or the Cache API, fetched with the bearer token (still valid on the stream route for exactly this, ADR 18). Decide storage format, quota handling and eviction; make sure pinned audio never enters the shell-only service worker cache (ADR 28) and that Disconnect / Clear removes pinned data.
+3. **M3c (optional): MSI background auto-start and final hardening.** Run the server always-on (Windows service or scheduled task, `HOST=127.0.0.1`, behind Tailscale Serve). Hardening candidates: fd-based realpath re-verification (closes the TOCTOU in ARCHITECTURE §2.1), CI (GitHub Actions: `npm ci`, `npm test`, `npm run typecheck`, `npm audit`, `check:secrets`), and a file watcher for incremental rescans.
+4. Still worth checking on the Pixel: Android "Install app", lock-screen and Bluetooth controls, a long mix past its first ticket, airplane-mode toggle mid-track, and screen-off playback.
+5. Later: gapless / pre-buffered next track; a queue view.
 
 ## Blog Reflection Prompts
 
@@ -160,3 +165,19 @@ _Answers:_
 1.
 2.
 3.
+
+### Milestone 2 Blog Reflection Prompts
+
+*For Steve to answer in his own words after verifying Milestone 2. Not to be filled in by an AI.*
+
+4. **Living with the `<audio>` header constraint:** You framed the trade-off in Milestone 1; now you've shipped an answer. Signed, short-lived, single-track URLs keep native seeking but are bearer URLs anyone holding one could use until expiry. Was that the right call over `fetch` + MediaSource or a header-injecting service worker? What would make you revisit it?
+
+5. **The bug only a real phone could find:** Every local test passed, yet the Pixel stopped after the first `206` because `localhost` → `localhost` is same-site while Netlify → Tailscale is cross-site. What does that teach you about the limits of local and headless testing, and what will you test differently before calling Milestone 3 done?
+
+6. **Rust's enums and factories:** The ticket verifier returns one generic `401` for every failure, and the signer is a factory (`createStreamTicketSigner`) rather than global state. How would you model these in Rust: an `enum TicketError { Expired, BadSignature, WrongTrack, … }` with `Result<Claims, TicketError>`, and a `StreamTicketSigner::new(token)` constructor owning its key? Where would Rust's exhaustive `match` and ownership have caught mistakes that TypeScript (or C#) let through?
+
+_Answers:_
+
+4.
+5.
+6.

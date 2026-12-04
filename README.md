@@ -2,7 +2,7 @@
 
 A **security-first, self-hosted music streaming server** for your own FLAC and MP3 library, paired with a **Pixel-first Progressive Web App**. Built for DJs and collectors who want their crate — with Mixed In Key Camelot keys and energy levels — available on their phone, without handing the library to a third-party service.
 
-> **Status:** Milestones 1, 2A and 2B complete: read-only indexer, secure byte-range streaming, signed stream tickets, and the Pixel-first DJ crate PWA (harmonic Camelot filter, Media Session lock-screen controls, and a no-server demo crate). Next: M2C, always-on host + Tailscale Serve. See [`manifest.md`](./manifest.md) for live status.
+> **Status:** Milestones 1 and 2 complete: read-only indexer, secure byte-range streaming, signed stream tickets, the Pixel-first DJ crate PWA (harmonic Camelot filter, Media Session lock-screen controls, and a no-server demo crate), and private remote access over Tailscale Serve, verified with real tracks and seeking on a Pixel 10 Pro. Next: Milestone 3, shuffle & repeat, offline pinning and final hardening. Try the demo at [crate-stream-app.netlify.app](https://crate-stream-app.netlify.app). See [`manifest.md`](./manifest.md) for live status.
 
 ---
 
@@ -141,6 +141,12 @@ curl -H "Authorization: Bearer $TOKEN" -H "Range: bytes=0-1023" -o head.bin \
 ### LAN access (phone)
 
 The server binds to `127.0.0.1` by default. To reach it from your phone, set `HOST=0.0.0.0` **deliberately**, set `ALLOWED_ORIGIN` to the PWA's origin, and put it behind HTTPS (e.g. a reverse proxy with a local certificate, or a private tunnel such as Tailscale). Do not expose it directly to the public internet over plain HTTP — the bearer token would travel in cleartext.
+
+The tested setup (Milestone 2) keeps the server on `127.0.0.1` and puts **Tailscale Serve** in front of it, so the API is HTTPS and tailnet-only with no router port open. The PWA comes from Netlify, and `ALLOWED_ORIGIN` is set to the Netlify PWA origin.
+
+### Lesson: cross-site `<audio>` needs `Cross-Origin-Resource-Policy: cross-origin`
+
+The stream route (`GET`/`HEAD /api/tracks/:id/stream`) sends `Cross-Origin-Resource-Policy: cross-origin` once auth passes; every other route sends `same-origin`. This only surfaced on a real phone. Locally, `localhost:5173` → `localhost:4000` is **same-site** (ports don't count), so a `same-site` policy worked. In production, `*.netlify.app` → `*.ts.net` is **cross-site**, and because `<audio src>` is a `no-cors` load, Chrome enforced CORP and aborted playback after the first `206`. The fix is scoped to the authenticated stream response only, so a `401` or any JSON route never gets the relaxed policy. Details: [`ARCHITECTURE.md` §2.3.1](./ARCHITECTURE.md#231-lesson-from-the-real-device-test-same-site-vs-cross-site-m2c).
 
 ## Development workflow: Gemini + Claude Code
 
